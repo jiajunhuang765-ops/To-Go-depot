@@ -1,7 +1,7 @@
 // Products live in one SQLite file, images as plain files beside it.
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ICONS, STARTERS } from './public/icons.js';
 import { norm } from './public/search.js';
@@ -195,6 +195,22 @@ export function openCatalog(dataDir) {
       const gone = codes.map(code => sql.byKey.get(norm(code))).filter(Boolean).filter(p => this.remove(p.id)).length;
       sql.setSetting.run(mark, new Date().toISOString());
       return gone;
+    },
+    // Puts the photos that came with the site on their products, once. A product that already has a photo keeps it.
+    addPhotos({ id, photos }, folder) {
+      const mark = 'photos ' + id;
+      if (sql.setting.get(mark)) return null;
+      return together(() => {
+        let added = 0;
+        for (const { code, file } of photos) {
+          const p = this.get(sql.byKey.get(norm(code))?.id ?? 0);
+          if (!p || p.image) continue;
+          sql.edit.run(...values({ ...p, image: this.saveImage(readFileSync(join(folder, file))) }), Date.now(), p.id);
+          added++;
+        }
+        sql.setSetting.run(mark, new Date().toISOString());
+        return added;
+      });
     },
     close: () => db.close(),
   };

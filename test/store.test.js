@@ -253,3 +253,25 @@ test('withdrawn codes are taken off once, and can be added again', t => {
   assert.equal(c.all().length, 2);
   c.close();
 });
+
+test('the photos that came with the site go on once, and only where there is no photo', async () => {
+  const PHOTOS = JSON.parse(readFileSync(new URL('../seed/photos.json', import.meta.url)));
+  const folder = new URL('../seed/photos', import.meta.url).pathname, files = readdirSync(folder);
+  assert.equal(new Set(PHOTOS.photos.map(p => p.code)).size, PHOTOS.photos.length, 'one photo for each code');
+  assert.deepEqual([...new Set(PHOTOS.photos.map(p => p.file))].sort(), files.sort(), 'every file is used and none is missing');
+  const own = mkdtempSync(join(tmpdir(), 'store-photos-')), c = openCatalog(own);
+  c.load(LIST); c.removeOnce(LIST.removed);
+  const by = code => c.all().find(p => p.code === code);
+  const mine = c.saveImage(PNG);
+  c.update(by('T-58').id, { ...by('T-58'), image: mine });
+  const before = by('F1000');
+  assert.equal(c.addPhotos(PHOTOS, folder), PHOTOS.photos.length - 1);
+  assert.equal(by('T-58').image, mine, 'a photo the owner added stays');
+  assert.deepEqual({ ...by('F1000'), image: '' }, before, 'only the photo changes');
+  assert.notEqual(by('F1000').image, by('F-005').image);
+  c.remove(by('F1000').id); // products that show the same picture each have their own copy
+  assert.ok(readdirSync(c.imageDir).includes(by('F-005').image));
+  c.update(by('F-005').id, { ...by('F-005'), image: c.saveImage(PNG) });
+  assert.equal(c.addPhotos(PHOTOS, folder), null, 'never a second time');
+  c.close(); rmSync(own, { recursive: true });
+});

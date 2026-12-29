@@ -33,6 +33,8 @@ Some product codes include a Chinese name, such as `02055绿像香米`. The Engl
 
 `seed/products.json` holds the starting products and categories. They are added once, the first time the site starts with that file. Codes already in your store are left as they are, and anything you edit or delete afterwards stays that way. To change a product, log in and edit it on the site, not in the file. Products without a photo show their category's icon until you add one.
 
+`seed/photos.json` lists the photos in `seed/photos` and the product code each one belongs to. They are added once in the same way, and only to products that have no photo yet.
+
 ## Printed lists
 
 Log in and choose **Store details** at the bottom of the page to set the name, address, phone and email printed at the top. A customer's list stays in their own browser: it is not sent to you, so they print it or save it as a PDF and pass it on.

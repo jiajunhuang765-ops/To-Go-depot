@@ -23,7 +23,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const fill = (html, lang, values) => html.replace(/\{\{(t\.)?(\w+)\}\}/g, (_, t, key) => t ? esc(TEXT[lang][key]) : values[key] ?? '');
 const short = s => { const t = s.replace(/\s+/g, ' '); return t.length > 155 ? t.slice(0, 154).trimEnd() + '…' : t; };
 
-export function createStore({ dataDir, password, storeName: firstName = 'To-Go Depot', siteUrl = '', products: list = null }) {
+export function createStore({ dataDir, password, storeName: firstName = 'To-Go Depot', siteUrl = '', products: list = null, photos = null }) {
   if (!password || password.length < 12) throw new Error('Set ADMIN_PASSWORD to a password of at least 12 characters.');
   mkdirSync(dataDir, { recursive: true });
   const catalog = openCatalog(dataDir);
@@ -34,6 +34,13 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
       if (removed) console.log(`Removed ${removed} products`);
     }
     catch (e) { console.error('The product list was not loaded:', e); }
+  }
+  if (photos) {
+    try {
+      const added = catalog.addPhotos(photos, join(HERE, 'seed/photos'));
+      if (added !== null) console.log(`Added ${added} product photos that came with the site`);
+    }
+    catch (e) { console.error('The product photos were not added:', e); }
   }
   const details = () => { const d = catalog.details(); return { ...d, name: d.name || firstName }; };
 
@@ -221,6 +228,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       storeName: process.env.STORE_NAME || undefined,
       siteUrl: (process.env.SITE_URL || '').replace(/\/+$/, ''),
       products: JSON.parse(readFileSync(join(HERE, 'seed/products.json'), 'utf8')),
+      photos: JSON.parse(readFileSync(join(HERE, 'seed/photos.json'), 'utf8')),
     });
   } catch (e) { console.error(e.message); process.exit(1); }
   const port = Number(process.env.PORT) || 3000;

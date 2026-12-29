@@ -1,0 +1,665 @@
+{
+ "id": "2026-12-product-sheets",
+ "photos": [
+  {
+   "code": "7023B",
+   "file": "a2b442461cfa0ead.jpg"
+  },
+  {
+   "code": "7029B",
+   "file": "8c97adf86409dd71.jpg"
+  },
+  {
+   "code": "7039B",
+   "file": "6539b27b8c99c3e0.jpg"
+  },
+  {
+   "code": "8068B",
+   "file": "16a5a32a7011f5cf.jpg"
+  },
+  {
+   "code": "8078B",
+   "file": "567e45e087d69484.jpg"
+  },
+  {
+   "code": "8088B",
+   "file": "0fa16de1e4160225.jpg"
+  },
+  {
+   "code": "TY-333",
+   "file": "1bcf5550911e8309.jpg"
+  },
+  {
+   "code": "T-339(9698)",
+   "file": "9a89f8b15d88f0f2.jpg"
+  },
+  {
+   "code": "8288",
+   "file": "5452d19bbcf63953.jpg"
+  },
+  {
+   "code": "SR-388B",
+   "file": "4d0df7a3a121e057.jpg"
+  },
+  {
+   "code": "T-58",
+   "file": "f6333faaa705fc27.jpg"
+  },
+  {
+   "code": "R16",
+   "file": "cba0b080800b89be.jpg"
+  },
+  {
+   "code": "R24B",
+   "file": "c46ec1d5ea4e57fc.jpg"
+  },
+  {
+   "code": "R32B",
+   "file": "56914a8c155d08e0.jpg"
+  },
+  {
+   "code": "R48B",
+   "file": "8ebce818aec196b9.jpg"
+  },
+  {
+   "code": "S8",
+   "file": "5f3b1351e02a0155.jpg"
+  },
+  {
+   "code": "S12",
+   "file": "fd8dc6c716f5d296.jpg"
+  },
+  {
+   "code": "S16",
+   "file": "db8a5a8d71622710.jpg"
+  },
+  {
+   "code": "S24",
+   "file": "cd840ba40cde4c4e.jpg"
+  },
+  {
+   "code": "S32oz",
+   "file": "17069cd13da0a86f.jpg"
+  },
+  {
+   "code": "S128",
+   "file": "66f53704ff494110.jpg"
+  },
+  {
+   "code": "CX-2230(223)",
+   "file": "f9755188a755148c.jpg"
+  },
+  {
+   "code": "CX-2200(220)",
+   "file": "7f537b7e543a02af.jpg"
+  },
+  {
+   "code": "CX-2430(243)",
+   "file": "625c3c689b72c5fa.jpg"
+  },
+  {
+   "code": "CX-2400",
+   "file": "27e4a332d8734e83.jpg"
+  },
+  {
+   "code": "CX-8003",
+   "file": "a93e7a4a179c2cc2.jpg"
+  },
+  {
+   "code": "CX-8001",
+   "file": "3844c858ed026f31.jpg"
+  },
+  {
+   "code": "CX-9003",
+   "file": "2f7ce6a732188b6f.jpg"
+  },
+  {
+   "code": "CX-9001",
+   "file": "4ffe7fbb6115b3be.jpg"
+  },
+  {
+   "code": "CX-205",
+   "file": "bafb673de957179a.jpg"
+  },
+  {
+   "code": "CX-6X6",
+   "file": "c1897f2afb2ede97.jpg"
+  },
+  {
+   "code": "CX-905(018)",
+   "file": "f6b30963fb8d79da.jpg"
+  },
+  {
+   "code": "E16",
+   "file": "03fc2b953814df9b.jpg"
+  },
+  {
+   "code": "T-48",
+   "file": "49838dda39a41055.jpg"
+  },
+  {
+   "code": "NW-36",
+   "file": "8ad475763a46b38f.jpg"
+  },
+  {
+   "code": "NB-42",
+   "file": "3ec7f23087ab2e33.jpg"
+  },
+  {
+   "code": "NW-42",
+   "file": "1491611203b50daa.jpg"
+  },
+  {
+   "code": "NB-50",
+   "file": "7e6ab948dd6a6098.jpg"
+  },
+  {
+   "code": "IT-NB(501)",
+   "file": "43d0f73451b9567b.jpg"
+  },
+  {
+   "code": "WY-01",
+   "file": "0f832b0946734c68.jpg"
+  },
+  {
+   "code": "WY-06",
+   "file": "4adf344f8e5b7b85.jpg"
+  },
+  {
+   "code": "WY-08",
+   "file": "2751e2d1a6c8c0ce.jpg"
+  },
+  {
+   "code": "WY-10",
+   "file": "ccc05e5d9f3e5a6f.jpg"
+  },
+  {
+   "code": "WY-15",
+   "file": "67eb9846ad7ea2c9.jpg"
+  },
+  {
+   "code": "WY-20",
+   "file": "71382cb76ededfd0.jpg"
+  },
+  {
+   "code": "WY-25",
+   "file": "86fb4859524a49d8.jpg"
+  },
+  {
+   "code": "WY-306",
+   "file": "371076043254e20e.jpg"
+  },
+  {
+   "code": "WY-307",
+   "file": "ea5631b791b3b37c.jpg"
+  },
+  {
+   "code": "WY-805",
+   "file": "a81b687b1a34d485.jpg"
+  },
+  {
+   "code": "WY-810",
+   "file": "736da0759cbe4d84.jpg"
+  },
+  {
+   "code": "WY-815",
+   "file": "04b5155b7c27d6cb.jpg"
+  },
+  {
+   "code": "WY-820",
+   "file": "cf4dacd830fcafe0.jpg"
+  },
+  {
+   "code": "WY-825",
+   "file": "4219dc884a1fc441.jpg"
+  },
+  {
+   "code": "WY-61",
+   "file": "dd50d8d367c7d078.jpg"
+  },
+  {
+   "code": "WY-63",
+   "file": "7ae7b677f99c4d7f.jpg"
+  },
+  {
+   "code": "WY-64",
+   "file": "4b20e77305eb0afb.jpg"
+  },
+  {
+   "code": "WY-65",
+   "file": "161491b2ba90c9b2.jpg"
+  },
+  {
+   "code": "S001",
+   "file": "94bcb38b84e76bba.jpg"
+  },
+  {
+   "code": "S001.5",
+   "file": "e29f734bf23a7bf1.jpg"
+  },
+  {
+   "code": "S001-L",
+   "file": "08999a6c99f2672c.jpg"
+  },
+  {
+   "code": "S002",
+   "file": "60abd07aca7b438d.jpg"
+  },
+  {
+   "code": "S002-L",
+   "file": "61816b049b5aaab0.jpg"
+  },
+  {
+   "code": "S003",
+   "file": "7ae83f9339fc2d76.jpg"
+  },
+  {
+   "code": "S004",
+   "file": "02d377e6b6d72463.jpg"
+  },
+  {
+   "code": "S003(3-4Lid)",
+   "file": "bb425e0a527515f0.jpg"
+  },
+  {
+   "code": "S1000",
+   "file": "7bbcc705d87eab4a.jpg"
+  },
+  {
+   "code": "S-005",
+   "file": "7bbcc705d87eab4a.jpg"
+  },
+  {
+   "code": "F1000",
+   "file": "2eeab2cda96a00fe.jpg"
+  },
+  {
+   "code": "F-005",
+   "file": "2eeab2cda96a00fe.jpg"
+  },
+  {
+   "code": "Knife",
+   "file": "eabf09c2a69f3da5.jpg"
+  },
+  {
+   "code": "MK4",
+   "file": "ac5caa2f2df18239.jpg"
+  },
+  {
+   "code": "MK6",
+   "file": "ccba3b78f380faa2.jpg"
+  },
+  {
+   "code": "HVF001",
+   "file": "5bcd8b631243488e.jpg"
+  },
+  {
+   "code": "HVS004",
+   "file": "74c24c8da3badd95.jpg"
+  },
+  {
+   "code": "HVM003",
+   "file": "70f35d3c5ca5ae86.jpg"
+  },
+  {
+   "code": "S2000",
+   "file": "60662cf78772dfd3.jpg"
+  },
+  {
+   "code": "HVTS002",
+   "file": "2dcac0a03088790f.jpg"
+  },
+  {
+   "code": "CH003",
+   "file": "dc7576e4b4a0e8a7.jpg"
+  },
+  {
+   "code": "CH005",
+   "file": "77e4862143903a4b.jpg"
+  },
+  {
+   "code": "CH002",
+   "file": "ef334a5e21ea468b.jpg"
+  },
+  {
+   "code": "CH001",
+   "file": "124b38fcc0b899e6.jpg"
+  },
+  {
+   "code": "N001",
+   "file": "8ab9a6c4d09fb234.jpg"
+  },
+  {
+   "code": "INT (2ply)",
+   "file": "c3253db518cdd21d.jpg"
+  },
+  {
+   "code": "N4000",
+   "file": "98c56af8c4d3eac6.jpg"
+  },
+  {
+   "code": "N3000",
+   "file": "25042d752743140f.jpg"
+  },
+  {
+   "code": "N75200",
+   "file": "1e817aca1be87c8d.jpg"
+  },
+  {
+   "code": "1717",
+   "file": "a0f748af42912806.jpg"
+  },
+  {
+   "code": "N003",
+   "file": "d5b85249dcda7314.jpg"
+  },
+  {
+   "code": "N209",
+   "file": "743dfb939296b90e.jpg"
+  },
+  {
+   "code": "N004",
+   "file": "356483148ec98be3.jpg"
+  },
+  {
+   "code": "N006",
+   "file": "9e947954c8153d95.jpg"
+  },
+  {
+   "code": "NH008",
+   "file": "2df669079c258e23.jpg"
+  },
+  {
+   "code": "N7800008",
+   "file": "2b0d869a534b54df.jpg"
+  },
+  {
+   "code": "N005",
+   "file": "eb7bb10600e524d6.jpg"
+  },
+  {
+   "code": "N007",
+   "file": "e3d88092385a4e82.jpg"
+  },
+  {
+   "code": "NN white",
+   "file": "354375706faa6dd9.jpg"
+  },
+  {
+   "code": "PP90-12",
+   "file": "7b14ae75127e9794.jpg"
+  },
+  {
+   "code": "PP90-16",
+   "file": "731b42f9ada30cb7.jpg"
+  },
+  {
+   "code": "PP90-20",
+   "file": "fd5b8b7743ea3d94.jpg"
+  },
+  {
+   "code": "PP90-24",
+   "file": "8cb40ccdd3378386.jpg"
+  },
+  {
+   "code": "PET90 Dome Lid",
+   "file": "7c980d3a22f846fb.jpg"
+  },
+  {
+   "code": "PET90 Lid",
+   "file": "c72d5621d108179f.jpg"
+  },
+  {
+   "code": "PP90-Lid",
+   "file": "14257c85467ed3d0.jpg"
+  },
+  {
+   "code": "PP95-16",
+   "file": "6890f89e85bdd39b.jpg"
+  },
+  {
+   "code": "PP95-24",
+   "file": "902a5a1125caef51.jpg"
+  },
+  {
+   "code": "PET98-12",
+   "file": "4111b8be36d3605f.jpg"
+  },
+  {
+   "code": "PET98-16",
+   "file": "7ac345d9addc37b6.jpg"
+  },
+  {
+   "code": "PET98-20",
+   "file": "b4a0e8cdc27005d4.jpg"
+  },
+  {
+   "code": "PET98-24",
+   "file": "1f64a58345a4fa5e.jpg"
+  },
+  {
+   "code": "PET98 Lid",
+   "file": "4281a4b095e330b7.jpg"
+  },
+  {
+   "code": "PET98 Dome Lid",
+   "file": "3b703b2483665c31.jpg"
+  },
+  {
+   "code": "PP105-32Cup",
+   "file": "53be8ab955532b32.jpg"
+  },
+  {
+   "code": "PET105 Lid",
+   "file": "3501722791ed3544.jpg"
+  },
+  {
+   "code": "WS001",
+   "file": "b45fe2dd04610927.jpg"
+  },
+  {
+   "code": "WS002 Un",
+   "file": "316946bdeaf864b5.jpg"
+  },
+  {
+   "code": "Boba 11X210",
+   "file": "1cee22ec5d14d2c8.jpg"
+  },
+  {
+   "code": "Drink 86127",
+   "file": "735319d83c2e2d90.jpg"
+  },
+  {
+   "code": "PP Sleeve",
+   "file": "e8ac39bbfc3cddb9.jpg"
+  },
+  {
+   "code": "WS6x210",
+   "file": "04d0cbe0c3559097.jpg"
+  },
+  {
+   "code": "1/6 #57",
+   "file": "fbb81f61eebaf491.jpg"
+  },
+  {
+   "code": "1/8 #52",
+   "file": "a8f016e9230f38c4.jpg"
+  },
+  {
+   "code": "2LB",
+   "file": "6b8d231c665f60dc.jpg"
+  },
+  {
+   "code": "4LB",
+   "file": "b6043f38cd17a628.jpg"
+  },
+  {
+   "code": "6LB",
+   "file": "8958ce602bfd4e9e.jpg"
+  },
+  {
+   "code": "8LB",
+   "file": "f24ac96024a51969.jpg"
+  },
+  {
+   "code": "12LB",
+   "file": "b1e54e183d35265e.jpg"
+  },
+  {
+   "code": "20LB",
+   "file": "90c7aeebc8058dcb.jpg"
+  },
+  {
+   "code": "SW001",
+   "file": "ba0c9600818305e2.jpg"
+  },
+  {
+   "code": "Shopping (S)",
+   "file": "c29278196f98440e.jpg"
+  },
+  {
+   "code": "Shopping Bags(L)",
+   "file": "c29278196f98440e.jpg"
+  },
+  {
+   "code": "THP3 1/8\"x230",
+   "file": "99189db40c48f1c6.jpg"
+  },
+  {
+   "code": "THP2 1/4\"x85FT(M)",
+   "file": "3ecd71956b3b6067.jpg"
+  },
+  {
+   "code": "THP2 1/4\"X50'(Small)",
+   "file": "249d0c15ee0653ad.jpg"
+  },
+  {
+   "code": "TS8 x 4 x16",
+   "file": "24377fc9fcabbdf7.jpg"
+  },
+  {
+   "code": "TS12 x 7 x 23",
+   "file": "f0ef6403f7404127.jpg"
+  },
+  {
+   "code": "TS13x8x23",
+   "file": "a800d53a247c909f.jpg"
+  },
+  {
+   "code": "TS15x7x26",
+   "file": "f0ef6403f7404127.jpg"
+  },
+  {
+   "code": "Poly8x4x18",
+   "file": "5c004693a9234262.jpg"
+  },
+  {
+   "code": "Poly12x6x24",
+   "file": "c086bb3f18f68a44.jpg"
+  },
+  {
+   "code": "LD11X17",
+   "file": "c3727abbda967c4b.jpg"
+  },
+  {
+   "code": "PHD11 x 17",
+   "file": "d1c957c39113a9b8.jpg"
+  },
+  {
+   "code": "LD38 x 58",
+   "file": "4b018f6a9a924782.jpg"
+  },
+  {
+   "code": "LD33X40",
+   "file": "c09406679619cc3a.jpg"
+  },
+  {
+   "code": "LD 33X40 Black",
+   "file": "c09406679619cc3a.jpg"
+  },
+  {
+   "code": "W33X40",
+   "file": "bc5325e75d1816e3.jpg"
+  },
+  {
+   "code": "LD24x24",
+   "file": "50ca73ae215e00b5.jpg"
+  },
+  {
+   "code": "CH18''X80g",
+   "file": "d4d6c5be47982474.jpg"
+  },
+  {
+   "code": "Tape",
+   "file": "b93238da0343e041.jpg"
+  },
+  {
+   "code": "B-8",
+   "file": "5f3b1351e02a0155.jpg"
+  },
+  {
+   "code": "B-12",
+   "file": "fd8dc6c716f5d296.jpg"
+  },
+  {
+   "code": "B-16",
+   "file": "db8a5a8d71622710.jpg"
+  },
+  {
+   "code": "B-24",
+   "file": "cd840ba40cde4c4e.jpg"
+  },
+  {
+   "code": "B-32",
+   "file": "17069cd13da0a86f.jpg"
+  },
+  {
+   "code": "B-64",
+   "file": "545d14fb0c6fd55b.jpg"
+  },
+  {
+   "code": "CX-96",
+   "file": "ef9588a8a019c752.jpg"
+  },
+  {
+   "code": "TY-96",
+   "file": "ef9588a8a019c752.jpg"
+  },
+  {
+   "code": "T-12B",
+   "file": "eb3b0d7a4a03d023.jpg"
+  },
+  {
+   "code": "T-16B",
+   "file": "03fc2b953814df9b.jpg"
+  },
+  {
+   "code": "T-24B",
+   "file": "25099698ad08e6cc.jpg"
+  },
+  {
+   "code": "TS10 x 7 x 20",
+   "file": "24377fc9fcabbdf7.jpg"
+  },
+  {
+   "code": "Poly6x3x15",
+   "file": "5c004693a9234262.jpg"
+  },
+  {
+   "code": "HLD 38X58",
+   "file": "4b018f6a9a924782.jpg"
+  },
+  {
+   "code": "SW001(china)",
+   "file": "ba0c9600818305e2.jpg"
+  },
+  {
+   "code": "ER 3 LB",
+   "file": "28b06af4eeca6cd4.jpg"
+  },
+  {
+   "code": "ER 4 LB",
+   "file": "41b45c71cf04b8a0.jpg"
+  }
+ ]
+}
