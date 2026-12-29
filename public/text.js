@@ -43,6 +43,7 @@ export const TEXT = {
     noPhoto: 'No photo yet', imageUnavailable: 'Image unavailable',
     unit: { case: 'case', box: 'box', bag: 'bag', pack: 'pack', each: 'each' },
     soldBy: unit => ({ case: 'Sold by the case', box: 'Sold by the box', bag: 'Sold by the bag', pack: 'Sold by the pack', each: 'Sold individually' })[unit] || '',
+    stock: 'Stock', inStock: 'In stock', outOfStock: 'Out of stock',
     addToList: 'Add to list', addToListLabel: code => `Add ${code} to list`, quantityOf: code => `Quantity of ${code}`,
     oneLess: code => `One less: ${code}`, oneMore: code => `One more: ${code}`,
     // the order list
@@ -91,6 +92,7 @@ export const TEXT = {
     noPhoto: '暂无图片', imageUnavailable: '图片无法显示',
     unit: { case: '箱', box: '盒', bag: '袋', pack: '包', each: '个' },
     soldBy: unit => ({ case: '按箱出售', box: '按盒出售', bag: '按袋出售', pack: '按包出售', each: '按个出售' })[unit] || '',
+    stock: '库存', inStock: '有货', outOfStock: '缺货',
     addToList: '加入清单', addToListLabel: code => `将 ${code} 加入清单`, quantityOf: code => `${code} 的数量`,
     oneLess: code => `减少一件：${code}`, oneMore: code => `增加一件：${code}`,
     keepShopping: '继续选购', clearList: '清空清单', clearListSure: '确定全部清空？', printList: '打印清单',

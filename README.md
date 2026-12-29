@@ -31,7 +31,9 @@ Some product codes include a Chinese name, such as `02055绿像香米`. The Engl
 
 ## The product list that came with the site
 
-`seed/products.json` holds the starting products and categories. They are added once, the first time the site starts with that file. Codes already in your store are left as they are, and anything you edit or delete afterwards stays that way. To change a product, log in and edit it on the site, not in the file. Products without a photo show their category's icon until you add one.
+`seed/products.json` holds the starting products and categories. They are added once, the first time the site starts with that file. Codes already in your store are left as they are, and anything you edit or delete afterwards stays that way. To change a product, log in and edit it on the site, not in the file. `changes` at the end of the file lists corrections to products already in the store. Each one is made once. Products without a photo show their category's icon until you add one.
+
+To mark a product out of stock, log in, open it, choose Edit product and set Stock to Out of stock. Customers then see "Out of stock" where "Add to list" was.
 
 `seed/photos.json` lists the photos in `seed/photos` and the product code each one belongs to, in batches. Each batch is added once in the same way, and only to products that have no photo yet.
 

@@ -68,7 +68,7 @@ function card(p, ws) {
   const [pic, code, desc] = li.firstChild.children;
   li.firstChild.href = go(productPath(p));
   setPic(pic, p, true); paint(code, codeOf(p, lang), ws); paint(desc, descOf(p, lang), ws);
-  drawQty(li.lastChild, p);
+  li.classList.toggle('gone', p.stock === 'out'); drawQty(li.lastChild, p);
   return li;
 }
 function note(head, text, button) {
@@ -152,9 +152,11 @@ function drawCount() {
   $('listcount').textContent = n; $('listcount').hidden = !n;
   $('mylist').setAttribute('aria-label', n ? t('myListWith', n) : t('myListEmpty'));
 }
-// "Add to list" until the product is on the list, then − 3 +
+const outNote = () => make('span', { className: 'out', textContent: t('outOfStock') });
+// "Add to list" until the product is on the list, then − 3 +. On the list itself, an amount can still be changed when it runs out.
 function drawQty(box, p, removed) {
   const qty = qtyOf(p.id), code = codeOf(p, lang);
+  if (p.stock === 'out' && !removed) return box.replaceChildren(outNote());
   if (!qty) {
     const add = make('button', { type: 'button', className: 'btn line', textContent: t('addToList'), onclick: () => { setQty(p.id, 1); drawQty(box, p); box.querySelector('input').select(); } });
     add.setAttribute('aria-label', t('addToListLabel', code));
@@ -202,7 +204,7 @@ function drawOrder() {
     const x = make('button', { type: 'button', className: 'x', textContent: '×', onclick: drop });
     x.setAttribute('aria-label', t('removeLabel', code));
     const pic = make('span', { className: 'thumb noprint' }, photo(p)); pic.setAttribute('aria-hidden', true);
-    const row = make('tr', {}, make('td', { className: 'n' }, box, make('span', { className: 'pq' })), make('td', { className: 'u', textContent: t('unit')[p.unit] || '' }), make('td', { className: 'c' }, pic, make('a', { href: go(productPath(p)), textContent: code })), make('td', { className: 'd', textContent: descOf(p, lang) }), make('td', { className: 'noprint r' }, x));
+    const row = make('tr', {}, make('td', { className: 'n' }, box, make('span', { className: 'pq' })), make('td', { className: 'u', textContent: t('unit')[p.unit] || '' }), make('td', { className: 'c' }, pic, make('a', { href: go(productPath(p)), textContent: code })), make('td', { className: 'd' }, descOf(p, lang), ...(p.stock === 'out' ? [outNote()] : [])), make('td', { className: 'noprint r' }, x));
     row.dataset.id = p.id; drawQty(box, p, drop);
     return row;
   }));
@@ -268,6 +270,7 @@ function openEdit(p = null, cats = p ? p.cats : route.cat ? [route.cat] : []) {
   $('save').textContent = p ? t('saveChanges') : t('saveProduct'); $('again').hidden = !!p;
   $('code').value = p?.code || ''; $('desc').value = p?.desc || ''; $('desczh').value = p?.descZh || ''; showImage(p?.image && '/images/' + p.image);
   $('unit').replaceChildren(...['', ...UNITS].map(u => make('option', { value: u, textContent: t('soldBy', u) || t('notSet'), selected: u === (p ? p.unit : 'case') })));
+  $('stock').value = p?.stock || '';
   $('pickcats').hidden = !categories.length;
   $('pills').replaceChildren(...categories.map(c => make('label', {}, make('input', { type: 'checkbox', value: c.id, checked: cats.includes(c.id) }), nameOf(c, lang))));
   if (!$('edit').open) $('edit').showModal();
@@ -304,7 +307,7 @@ function taken(p) {
 async function save(another) {
   if (busy) return;
   ['eimage', 'ecode', 'edesc', 'esave'].forEach(id => fail(id));
-  const code = $('code').value.trim(), desc = $('desc').value.trim(), descZh = $('desczh').value.trim(), unit = $('unit').value, was = editing;
+  const code = $('code').value.trim(), desc = $('desc').value.trim(), descZh = $('desczh').value.trim(), unit = $('unit').value, stock = $('stock').value, was = editing;
   const cats = [...$('pills').querySelectorAll(':checked')].map(i => +i.value);
   const twin = code && products.find(p => norm(p.code) === norm(code) && p.id !== was?.id);
   if (!code) fail('ecode', t('needCode')); else if (twin) taken(twin);
@@ -314,7 +317,7 @@ async function save(another) {
   busy = true; $('save').disabled = $('again').disabled = true; $('save').textContent = t('saving');
   try {
     if (picked && !uploaded) uploaded = (await api('POST', '/api/images', picked)).image;
-    const { product } = await api(was ? 'PUT' : 'POST', '/api/products' + (was ? '/' + was.id : ''), { code, desc, descZh, unit, cats, image: uploaded });
+    const { product } = await api(was ? 'PUT' : 'POST', '/api/products' + (was ? '/' + was.id : ''), { code, desc, descZh, unit, stock, cats, image: uploaded });
     products = was ? products.map(p => p.id === product.id ? product : p) : [product, ...products];
     if (route.item === product.id) history.replaceState(history.state, '', go(productPath(product)));
     if (another) { openEdit(null, cats); $('code').focus(); } else $('edit').close();

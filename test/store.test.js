@@ -279,16 +279,39 @@ test('the photos that came with the site go on once, and only where there is no 
 });
 
 test('a corrected description goes on once, and not over the owner\'s own wording', () => {
-  const [fix] = LIST.reworded.products, id = c => c.all().find(p => p.code === fix.code).id;
-  assert.equal(LIST.products.find(p => p.code === fix.code).desc, fix.desc, 'a new store starts with the corrected one');
-  for (const [now, changed, after] of [[fix.from, 1, fix.desc], ['My own words', 0, 'My own words']]) {
+  const change = LIST.changes.find(c => c.id === '2026-12-ty-333'), [{ code, when, set }] = change.products, id = c => c.all().find(p => p.code === code).id;
+  assert.equal(LIST.products.find(p => p.code === code).desc, set.desc, 'a new store starts with the corrected one');
+  for (const [now, changed, after] of [[when.desc, 1, set.desc], ['My own words', 0, 'My own words']]) {
     const own = mkdtempSync(join(tmpdir(), 'store-reword-')), c = openCatalog(own);
     c.load(LIST);
     c.update(id(c), { ...c.get(id(c)), desc: now, image: c.saveImage(PNG) });
     const before = c.get(id(c));
-    assert.equal(c.rewordOnce(LIST.reworded), changed);
-    assert.deepEqual(c.get(id(c)), { ...before, desc: after, descZh: changed ? fix.descZh : before.descZh }, 'the photo and category stay');
-    assert.equal(c.rewordOnce(LIST.reworded), null);
+    assert.equal(c.changeOnce(change), changed);
+    assert.deepEqual(c.get(id(c)), { ...before, desc: after, descZh: changed ? set.descZh : before.descZh }, 'the photo and category stay');
+    assert.equal(c.changeOnce(change), null);
     c.close(); rmSync(own, { recursive: true });
   }
+});
+
+test('a product can be out of stock, and come back', async () => {
+  await login(PASSWORD).then(r => { cookie = r.headers.get('set-cookie').split(';')[0]; });
+  const make = await addProduct('STOCK-1', 'Runs out');
+  assert.equal(make.stock, '');
+  const put = async stock => (await (await call('PUT', '/api/products/' + make.id, { ...make, stock })).json()).product.stock;
+  const shows = async (path, words) => (await (await fetch(base + path)).text()).split('<script type="application/json"')[0].includes(`<span class="out">${words}</span>`);
+  assert.equal(await shows('/?q=STOCK-1', 'Out of stock'), false);
+  assert.equal(await put('out'), 'out');
+  for (const [path, words] of [['/?q=STOCK-1', 'Out of stock'], [`/product/${make.id}/stock-1`, 'Out of stock'], ['/zh/?q=STOCK-1', '缺货']]) assert.equal(await shows(path, words), true, path);
+  assert.equal(await put('anything else'), '');
+  assert.equal(await shows('/?q=STOCK-1', 'Out of stock'), false);
+
+  const own = mkdtempSync(join(tmpdir(), 'store-stock-')), c = openCatalog(own), change = LIST.changes.find(x => /calrose/.test(x.id));
+  c.load(LIST);
+  const rice = () => c.all().filter(p => p.stock === 'out');
+  assert.equal(c.changeOnce(change), 1);
+  assert.deepEqual(rice().map(p => p.desc), ['Kokusai Calrose Rice, 50 lb']);
+  c.update(rice()[0].id, { ...rice()[0], stock: '' });
+  assert.equal(c.changeOnce(change), null, 'back in stock stays back in stock');
+  assert.equal(rice().length, 0);
+  c.close(); rmSync(own, { recursive: true });
 });

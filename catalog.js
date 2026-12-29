@@ -44,18 +44,18 @@ export function openCatalog(dataDir) {
     PRIMARY KEY (product_id, category_id)) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
   // Columns added after the first version, for stores that already have products.
-  for (const [table, column] of [['products', 'description_zh'], ['products', 'unit'], ['categories', 'name_zh']]) {
+  for (const [table, column] of [['products', 'description_zh'], ['products', 'unit'], ['products', 'stock'], ['categories', 'name_zh']]) {
     if (db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === column)) continue;
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
     if (column === 'name_zh') for (const [name, icon, zh] of STARTERS) db.prepare('UPDATE categories SET name_zh = ? WHERE name = ? AND icon = ?').run(zh, name, icon);
   }
-  const PRODUCT = 'SELECT id, code, description AS desc, description_zh AS descZh, unit, image FROM products';
+  const PRODUCT = 'SELECT id, code, description AS desc, description_zh AS descZh, unit, stock, image FROM products';
   const sql = {
     all: db.prepare(PRODUCT + ' ORDER BY id DESC'),
     one: db.prepare(PRODUCT + ' WHERE id = ?'),
     byKey: db.prepare('SELECT id, code FROM products WHERE code_key = ?'),
-    add: db.prepare('INSERT INTO products (code, code_key, description, description_zh, unit, image, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
-    edit: db.prepare('UPDATE products SET code = ?, code_key = ?, description = ?, description_zh = ?, unit = ?, image = ?, updated_at = ? WHERE id = ?'),
+    add: db.prepare('INSERT INTO products (code, code_key, description, description_zh, unit, stock, image, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+    edit: db.prepare('UPDATE products SET code = ?, code_key = ?, description = ?, description_zh = ?, unit = ?, stock = ?, image = ?, updated_at = ? WHERE id = ?'),
     del: db.prepare('DELETE FROM products WHERE id = ?'),
     cats: db.prepare('SELECT id, name, name_zh AS nameZh, icon FROM categories ORDER BY position, id'),
     addCat: db.prepare('INSERT INTO categories (name, name_zh, icon, position) VALUES (?, ?, ?, ?)'),
@@ -85,7 +85,7 @@ export function openCatalog(dataDir) {
   function check(input, id) {
     const code = String(input?.code ?? '').trim().replace(/\s+/g, ' ');
     const [desc, descZh] = ['desc', 'descZh'].map(k => String(input?.[k] ?? '').replace(/\r\n?/g, '\n').trim());
-    const unit = UNITS.includes(input?.unit) ? input.unit : '';
+    const unit = UNITS.includes(input?.unit) ? input.unit : '', stock = input?.stock === 'out' ? 'out' : '';
     const image = String(input?.image ?? '');
     if (!code) throw new Invalid('code', 'needCode');
     if (code.length > 60) throw new Invalid('code', 'longCode');
@@ -96,9 +96,9 @@ export function openCatalog(dataDir) {
     if (twin && twin.id !== id) throw new Invalid('code', 'taken', [twin.code], { existing: twin.id });
     const known = new Set(sql.cats.all().map(c => c.id));
     const cats = (Array.isArray(input?.cats) ? input.cats : []).filter(c => known.has(c));
-    return { code, desc, descZh, unit, image, cats };
+    return { code, desc, descZh, unit, stock, image, cats };
   }
-  const values = p => [p.code, norm(p.code), p.desc, p.descZh, p.unit, p.image];
+  const values = p => [p.code, norm(p.code), p.desc, p.descZh, p.unit, p.stock, p.image];
 
   return {
     imageDir,
@@ -196,16 +196,16 @@ export function openCatalog(dataDir) {
       sql.setSetting.run(mark, new Date().toISOString());
       return gone;
     },
-    // Corrects descriptions the owner asked to have changed, once. One that was edited on the site in the meantime stays.
-    rewordOnce({ id, products }) {
-      const mark = 'reworded ' + id;
+    // Makes changes the owner asked for, once. With `when`, only if the product still says that, so later edits stay.
+    changeOnce({ id, products }) {
+      const mark = 'reworded ' + id; // live stores already have marks with this name
       if (sql.setting.get(mark)) return null;
       return together(() => {
         let changed = 0;
-        for (const { code, from, desc, descZh } of products) {
+        for (const { code, when = {}, set } of products) {
           const p = this.get(sql.byKey.get(norm(code))?.id ?? 0);
-          if (p?.desc !== from) continue;
-          sql.edit.run(...values({ ...p, desc, descZh }), Date.now(), p.id);
+          if (!p || Object.keys(when).some(k => p[k] !== when[k])) continue;
+          sql.edit.run(...values({ ...p, ...set }), Date.now(), p.id);
           changed++;
         }
         sql.setSetting.run(mark, new Date().toISOString());

@@ -32,8 +32,10 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
       const added = catalog.load(list), removed = list.removed && catalog.removeOnce(list.removed);
       if (added !== null) console.log(`Added ${added} products from the list that came with the site`);
       if (removed) console.log(`Removed ${removed} products`);
-      const reworded = list.reworded && catalog.rewordOnce(list.reworded);
-      if (reworded) console.log(`Changed the description of ${reworded} products`);
+      for (const change of list.changes || []) {
+        const changed = catalog.changeOnce(change);
+        if (changed) console.log(`Changed ${changed} products: ${change.id}`);
+      }
     }
     catch (e) { console.error('The product list was not loaded:', e); }
   }
@@ -89,7 +91,8 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
 
   const iconOf = (p, categories) => categories.find(c => p.cats.includes(c.id))?.icon || 'box';
   const pic = (p, lang, categories, attrs = '') => p.image ? `<img src="/images/${esc(p.image)}" alt="${esc(codeOf(p, lang))}"${attrs}>` : icon(iconOf(p, categories));
-  const card = (p, i, lang, categories) => `<li data-id="${p.id}"><a class="card" href="${esc(at(lang, productPath(p)))}"><span class="pic" data-pic="${esc(p.image || iconOf(p, categories))}">${pic(p, lang, categories, i > 7 ? ' loading="lazy"' : '')}</span><span class="code">${esc(codeOf(p, lang))}</span><span class="desc">${esc(descOf(p, lang))}</span></a><div class="qty"></div></li>`;
+  const stockNote = (p, lang) => p?.stock === 'out' ? `<span class="out">${esc(say(lang, 'outOfStock'))}</span>` : '';
+  const card = (p, i, lang, categories) => `<li data-id="${p.id}"${p.stock === 'out' ? ' class="gone"' : ''}><a class="card" href="${esc(at(lang, productPath(p)))}"><span class="pic" data-pic="${esc(p.image || iconOf(p, categories))}">${pic(p, lang, categories, i > 7 ? ' loading="lazy"' : '')}</span><span class="code">${esc(codeOf(p, lang))}</span><span class="desc">${esc(descOf(p, lang))}</span></a><div class="qty">${stockNote(p, lang)}</div></li>`;
   const tile = (c, lang) => `<li><a href="${esc(at(lang, categoryPath(c)))}">${icon(c.icon)}<span>${esc(nameOf(c, lang))}</span></a></li>`;
   const origin = req => siteUrl || `${req.headers['x-forwarded-proto']?.split(',')[0].trim() === 'https' ? 'https' : 'http'}://${req.headers.host || 'localhost'}`;
   const common = (lang, path) => { // what every page needs for its language and the flag that switches it
@@ -120,7 +123,7 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
       notehide: hits.length ? 'hidden' : '',
       notehead: esc(missing ? t('goneHead') : q && products.length ? t('noMatch', q) : category && products.length ? t('emptyCategory') : t('noProducts')),
       notetext: esc(missing ? t('goneText') : q && products.length ? t('noMatchText') : t('checkBack')),
-      itempic: product ? pic(product, lang, categories) : '', itemkey: product ? esc(product.image || iconOf(product, categories)) : '', itemcode: product ? esc(codeOf(product, lang)) : '', itemdesc: product ? esc(descOf(product, lang)) : '', itemunit: product ? esc(t('soldBy', product.unit)) : '',
+      itempic: product ? pic(product, lang, categories) : '', itemkey: product ? esc(product.image || iconOf(product, categories)) : '', itemcode: product ? esc(codeOf(product, lang)) : '', itemdesc: product ? esc(descOf(product, lang)) : '', itemunit: product ? esc(t('soldBy', product.unit)) : '', itemstock: stockNote(product, lang),
       data: JSON.stringify(data).replace(/</g, '\\u003c'),
     }));
   }

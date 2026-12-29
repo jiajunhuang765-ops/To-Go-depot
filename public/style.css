@@ -161,6 +161,9 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text
 .step input::-webkit-inner-spin-button{appearance:none;margin:0}
 .step :focus-visible{outline-offset:-3px;border-radius:8px}
 #vqty{max-width:240px;margin:0 0 14px}
+.out{display:grid;place-items:center;min-height:44px;border-radius:8px;background:var(--panel);color:var(--bad);font-weight:600}
+.gone .pic>*{opacity:.5}
+.sheet .out{display:block;min-height:0;background:none;font-size:15px}
 
 /* the list, on screen and on paper */
 #order .bar{align-items:center}#order h1{margin:0;font-size:36px;line-height:1.1;outline:0}
