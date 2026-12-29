@@ -1,10 +1,14 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createStore } from '../server.js';
+import { openCatalog } from '../catalog.js';
+import { ICONS, STARTERS } from '../public/icons.js';
 import { find } from '../public/search.js';
+import { TEXT, UNITS, codeOf } from '../public/text.js';
 
 const PASSWORD = 'correct horse battery';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -76,7 +80,7 @@ test('adds, shows, edits and deletes a product with its image', async () => {
 test('rejects missing fields and files that are not images', async () => {
   assert.equal((await call('POST', '/api/images', Buffer.from('<svg onload=alert(1)>'))).status, 400);
   assert.equal((await call('POST', '/api/images', Buffer.alloc(11e6))).status, 413);
-  for (const [body, field] of [[{ code: '', desc: 'x' }, 'code'], [{ code: 'A', desc: ' ' }, 'desc'], [{ code: 'A', desc: 'x' }, 'image'], [{ code: 'A', desc: 'x', image: '../secret' }, 'image']]) {
+  for (const [body, field] of [[{ code: '', desc: 'x' }, 'code'], [{ code: 'A', desc: ' ' }, 'desc'], [{ code: 'A', desc: 'x', image: '../secret' }, 'image'], [{ code: 'A', desc: 'x', image: `${'a'.repeat(24)}.jpg` }, 'image']]) {
     const res = await call('POST', '/api/products', body);
     assert.equal(res.status, 400); assert.equal((await res.json()).field, field);
   }
@@ -137,4 +141,100 @@ test('store details are public, but only the owner can change them', async () =>
   const html = await (await fetch(base + '/list')).text();
   assert.match(html, /<title>My list \| Lee’s &#60;Cups&#62;<\/title>/);
   assert.match(html, /noindex/);
+});
+
+test('the Chinese site has the same pages, in Chinese', async () => {
+  const p = (await (await call('POST', '/api/products', { code: '02055绿像香米', desc: 'Jasmine Rice, 50 lb', descZh: '绿象香米，50磅', unit: 'bag', cats: [], image: '' })).json()).product;
+  assert.deepEqual([p.descZh, p.unit, p.image], ['绿象香米，50磅', 'bag', '']);
+  const get = async path => (await fetch(base + path)).text();
+  const en = await get(`/product/${p.id}/02055`), zh = await get(`/zh/product/${p.id}/02055`);
+  assert.match(en, /<html lang="en">[^]*<title>02055 \|[^]*id="vdesc">Jasmine Rice, 50 lb<[^]*Sold by the bag/);
+  assert.match(zh, /<html lang="zh-Hans">[^]*<title>02055绿像香米 \|[^]*id="vdesc">绿象香米，50磅<[^]*按袋出售/);
+  assert.ok(en.includes(`id="lang" href="/zh/product/${p.id}/02055"`) && zh.includes(`id="lang" href="/product/${p.id}/02055"`), 'the flag leads to the same product');
+  assert.match(await get('/zh/list'), /<title>我的清单 \|/);
+  assert.match(await get('/zh/?q=' + encodeURIComponent('香米')), /id="lang" href="\/\?q=%E9%A6%99%E7%B1%B3"[^]*绿象香米/);
+  assert.match(await get('/zh/admin'), /<h1>商家登录<\/h1>/);
+  for (const path of ['/', '/list', '/admin', '/zh/', '/zh/list', '/zh/admin']) assert.doesNotMatch(await get(path), /\{\{|undefined/, path);
+
+  const wrong = await fetch(base + '/zh/admin', { method: 'POST', body: new URLSearchParams({ password: 'no' }) });
+  assert.match(await wrong.text(), /密码不正确。/);
+  const right = await fetch(base + '/zh/admin', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ password: PASSWORD }) });
+  assert.equal(right.headers.get('location'), '/zh/');
+  assert.equal((await (await call('POST', '/zh/api/products', { code: '', desc: 'x' })).json()).error, '请输入产品编号。');
+});
+
+test('the chosen language is remembered at the front door only', async () => {
+  const to = async (path, cookie) => (await fetch(base + path, { redirect: 'manual', headers: { cookie } })).headers.get('location');
+  assert.equal(await to('/', 'a=1; lang=zh'), '/zh/');
+  assert.equal(await to('/', 'lang=en'), null);
+  assert.equal(await to('/?q=cup', 'lang=zh'), null);
+  assert.equal(await to('/zh/', 'lang=en'), null);
+  assert.equal(await to('/zh', ''), '/zh/');
+});
+
+test('one language is enough, and the other site shows it', async () => {
+  const p = (await (await call('POST', '/api/products', { code: 'ONLY-ZH', descZh: '只有中文' })).json()).product;
+  assert.match(await (await fetch(`${base}/product/${p.id}/only-zh`)).text(), /id="vdesc">只有中文</);
+  assert.equal((await (await call('POST', '/api/products', { code: 'NONE' })).json()).field, 'desc');
+});
+
+test('search finds Chinese words, together or in another order', () => {
+  const list = [{ code: '16J16', desc: '16 oz Foam Cup', descZh: '16oz 泡沫杯' }, { code: 'R16', desc: 'Round Black Container', descZh: '圆形黑色餐盒' }];
+  const codes = q => find(list, q).map(p => p.code);
+  assert.deepEqual(codes('泡沫杯'), ['16J16']);
+  assert.deepEqual(codes('黑色圆形'), ['R16']);
+  assert.deepEqual(codes('16oz泡沫杯'), ['16J16']);
+  assert.deepEqual(codes('round 黑色'), ['R16']);
+  assert.deepEqual(codes('红色'), []);
+});
+
+test('both languages have every sentence, and every icon has a name', () => {
+  const kinds = t => Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'icons').map(([k, v]) => [k, typeof v]));
+  assert.deepEqual(kinds(TEXT.zh), kinds(TEXT.en));
+  assert.deepEqual(Object.keys(TEXT.zh.icons).sort(), Object.keys(ICONS).sort());
+  assert.ok(STARTERS.every(s => s.length === 3));
+});
+
+const LIST = JSON.parse(readFileSync(new URL('../seed/products.json', import.meta.url)));
+test('the bundled product list is complete', () => {
+  assert.equal(LIST.products.length, 436);
+  for (const p of LIST.products) {
+    assert.ok(p.code && p.desc && p.descZh && UNITS.includes(p.unit), p.code);
+    assert.ok(p.cat === null || LIST.categories[p.cat], p.code);
+    assert.doesNotMatch(p.desc + codeOf(p, 'en'), /\p{Script=Han}/u, p.code);
+  }
+  assert.ok(LIST.categories.every(c => c.name && c.nameZh && ICONS[c.icon]));
+});
+
+test('a store from before keeps its own products and changes when the list is added, and it is added once', t => {
+  const old = mkdtempSync(join(tmpdir(), 'store-old-'));
+  t.after(() => rmSync(old, { recursive: true }));
+  const db = new DatabaseSync(join(old, 'store.db')); // the tables as the first version made them
+  db.exec(`CREATE TABLE products (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, code_key TEXT NOT NULL UNIQUE, description TEXT NOT NULL, image TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+    CREATE TABLE categories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, icon TEXT NOT NULL, position INTEGER NOT NULL);
+    CREATE TABLE product_categories (product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE, category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE, PRIMARY KEY (product_id, category_id)) WITHOUT ROWID;
+    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    INSERT INTO products VALUES (1, '10b10', '10b10', 'my own words', 'x.jpg', 0, 0), (2, 'MINE', 'mine', 'not in the list', 'y.jpg', 0, 0);
+    INSERT INTO settings VALUES ('details', '{"name":"Lee Supplies"}')`);
+  STARTERS.forEach(([name, icon], i) => db.prepare('INSERT INTO categories (name, icon, position) VALUES (?, ?, ?)').run(i === 2 ? 'My machines' : name, icon, i));
+  db.exec('INSERT INTO product_categories VALUES (2, 5)'); // MINE is in Boba
+  db.close();
+
+  let c = openCatalog(old);
+  assert.equal(c.load(LIST), 435, '10b10 was already there');
+  assert.equal(c.get(1).desc, 'my own words');
+  assert.equal(c.details().name, 'Lee Supplies');
+  assert.deepEqual(c.categories().map(x => x.name), [...LIST.categories.map(x => x.name), 'My machines', 'Boba'], 'renamed and used categories stay');
+  assert.equal(c.categories().at(-1).nameZh, '珍珠');
+  assert.equal(c.all()[0].code, LIST.products[0].code, 'shown in the order of the list');
+  const rice = c.all().find(p => p.code === '02055绿像香米');
+  assert.deepEqual(rice.cats, [c.categories()[0].id]);
+  c.remove(rice.id);
+  c.close();
+
+  c = openCatalog(old);
+  assert.equal(c.load(LIST), null);
+  assert.equal(c.all().length, 436);
+  assert.ok(!c.all().some(p => p.code === rice.code), 'a deleted product does not come back');
+  c.close();
 });

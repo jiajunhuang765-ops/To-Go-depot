@@ -30,9 +30,14 @@ export const ICONS = {
   spray: ['Spray bottle', line('M19 19h10l4 8v17H15V27zM20 19v-5h8v5M17 14V5h14l5 4v3h-8v2zM17 9h-4v5M15 31h18')],
   icecream: ['Ice cream', line('M13 24l11 21 11-21M11 24h26M13 24a11 11 0 0 1 22 0M18.500 34.500l9-10.500M22.500 42l9.500-12')],
   box: ['Shipping box', line('M6 14l18-9 18 9v20l-18 9-18-9zM6 14l18 9 18-9M24 23v20M15 9.500l18 9v7')],
+  eco: ['Eco-friendly container', line('M5 27h38l-4 16H9zM8 33h32M24 27c0-11 5-18 16-19 0 11-5 18-16 19zM24 27l9.500-12M24 27c-1-8-5-12-13-13 0 8 5 12 13 13z')],
+  clamshell: ['Hinged container', line('M11 6h26l4 15H7zM14.500 10h19l2 7.500h-23zM5 21h38v4H5zM7 25l4 17h26l4-17M25 25v17M25 33.500h14')],
+  clear: ['Clear container', line('M7 11h34v5H7zM12 11l2-5h20l2 5M10 16l3 27h22l3-27M16.500 22l1.300 13M22 22l.5 6M12.500 38h23')],
+  sushi: ['Sushi', line('M4 34h40l-4 8H8zM5 10.500l38-6.500M6 15l37-3') + ring(14, 26, 8) + ring(14, 26, 3) + ring(34, 26, 8) + ring(34, 26, 3) + dot(14, 26, 1) + dot(34, 26, 1)],
+  foil: ['Foil pan', line('M3 15h42v4H3zM6 19l5 21h26l5-21M15 25l1.500 9M24 25v9M33 25l-1.500 9M10 15l3-6h22l3 6')],
   tag: ['Tag', line('M6 6h17l20 20-17 17L6 23z') + ring(15, 15, 3)],
 };
 export const icon = name => `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(ICONS[name] || ICONS.tag)[1]}</svg>`;
 
 // What a brand-new store starts with. Every one can be renamed, moved or deleted on the site.
-export const STARTERS = [['Food & beverages', 'food'], ['Restaurant supplies', 'restaurant'], ['Appliances & tools', 'appliance'], ['General supplies', 'bag'], ['Boba', 'boba'], ['Popping pearls', 'pearls'], ['Jellies', 'jelly'], ['Syrups', 'syrup'], ['Tea leaves', 'tea'], ['Bowls', 'bowl'], ['Plates', 'plate'], ['Cups & lids', 'cup'], ['Fold-to-go', 'foldbox'], ['Straws', 'straw'], ['Utensils', 'utensils'], ['Warehouse supplies', 'truck'], ['Gloves', 'gloves'], ['Deli & soup containers', 'soup'], ['Salad containers', 'salad'], ['Microwaveable containers', 'microwave']];
+export const STARTERS = [['Food & beverages', 'food', '食品饮料'], ['Restaurant supplies', 'restaurant', '餐厅用品'], ['Appliances & tools', 'appliance', '电器工具'], ['General supplies', 'bag', '日常用品'], ['Boba', 'boba', '珍珠'], ['Popping pearls', 'pearls', '爆爆珠'], ['Jellies', 'jelly', '果冻'], ['Syrups', 'syrup', '糖浆'], ['Tea leaves', 'tea', '茶叶'], ['Bowls', 'bowl', '碗'], ['Plates', 'plate', '盘子'], ['Cups & lids', 'cup', '杯子和杯盖'], ['Fold-to-go', 'foldbox', '折叠餐盒'], ['Straws', 'straw', '吸管'], ['Utensils', 'utensils', '餐具'], ['Warehouse supplies', 'truck', '仓库用品'], ['Gloves', 'gloves', '手套'], ['Deli & soup containers', 'soup', '汤杯和熟食盒'], ['Salad containers', 'salad', '沙拉盒'], ['Microwaveable containers', 'microwave', '微波餐盒']];

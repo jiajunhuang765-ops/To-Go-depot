@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { IMAGE_NAME, Invalid, openCatalog } from './catalog.js';
 import { icon } from './public/icons.js';
 import { categoryPath, find, productPath } from './public/search.js';
+import { FLAGS, LANGS, TEXT, at, codeOf, descOf, nameOf, say, splitLang } from './public/text.js';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const PAGE = 60;
@@ -18,13 +19,18 @@ const HEADERS = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const fill = (html, values) => html.replace(/\{\{(\w+)\}\}/g, (_, key) => values[key] ?? '');
+// {{name}} is a value that is already safe HTML. {{t.name}} is a sentence from public/text.js.
+const fill = (html, lang, values) => html.replace(/\{\{(t\.)?(\w+)\}\}/g, (_, t, key) => t ? esc(TEXT[lang][key]) : values[key] ?? '');
 const short = s => { const t = s.replace(/\s+/g, ' '); return t.length > 155 ? t.slice(0, 154).trimEnd() + '…' : t; };
 
-export function createStore({ dataDir, password, storeName: firstName = 'To-Go Depot', siteUrl = '' }) {
+export function createStore({ dataDir, password, storeName: firstName = 'To-Go Depot', siteUrl = '', products: list = null }) {
   if (!password || password.length < 12) throw new Error('Set ADMIN_PASSWORD to a password of at least 12 characters.');
   mkdirSync(dataDir, { recursive: true });
   const catalog = openCatalog(dataDir);
+  if (list) {
+    try { const added = catalog.load(list); if (added !== null) console.log(`Added ${added} products from the list that came with the site`); }
+    catch (e) { console.error('The product list was not loaded:', e); }
+  }
   const details = () => { const d = catalog.details(); return { ...d, name: d.name || firstName }; };
 
   // ---- admin session: a signed cookie. Changing the password signs everyone out.
@@ -43,7 +49,7 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
   // ---- templates and static files, read once at start
   const page = readFileSync(join(HERE, 'views/page.html'), 'utf8');
   const login = readFileSync(join(HERE, 'views/login.html'), 'utf8');
-  const files = new Map(['app.js', 'search.js', 'icons.js', 'style.css', 'icon.svg', 'outfit.woff2', 'outfit-license.txt'].map(name => {
+  const files = new Map(['app.js', 'search.js', 'icons.js', 'text.js', 'style.css', 'icon.svg', 'outfit.woff2', 'outfit-license.txt'].map(name => {
     const body = readFileSync(join(HERE, 'public', name));
     return ['/' + name, { body, zip: name.endsWith('.woff2') ? null : gzipSync(body), type: TYPES[extname(name)], etag: `"${createHash('sha256').update(body).digest('hex').slice(0, 20)}"` }];
   }));
@@ -68,93 +74,105 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
     });
   }
 
-  const img = (p, attrs = '') => `<img src="/images/${esc(p.image)}" alt="${esc(p.code)}"${attrs}>`;
-  const card = (p, i) => `<li data-id="${p.id}"><a class="card" href="${esc(productPath(p))}"><span class="pic">${img(p, i > 7 ? ' loading="lazy"' : '')}</span><span class="code">${esc(p.code)}</span><span class="desc">${esc(p.desc)}</span></a><div class="qty"></div></li>`;
-  const tile = c => `<li><a href="${esc(categoryPath(c))}">${icon(c.icon)}<span>${esc(c.name)}</span></a></li>`;
+  const iconOf = (p, categories) => categories.find(c => p.cats.includes(c.id))?.icon || 'box';
+  const pic = (p, lang, categories, attrs = '') => p.image ? `<img src="/images/${esc(p.image)}" alt="${esc(codeOf(p, lang))}"${attrs}>` : icon(iconOf(p, categories));
+  const card = (p, i, lang, categories) => `<li data-id="${p.id}"><a class="card" href="${esc(at(lang, productPath(p)))}"><span class="pic" data-pic="${esc(p.image || iconOf(p, categories))}">${pic(p, lang, categories, i > 7 ? ' loading="lazy"' : '')}</span><span class="code">${esc(codeOf(p, lang))}</span><span class="desc">${esc(descOf(p, lang))}</span></a><div class="qty"></div></li>`;
+  const tile = (c, lang) => `<li><a href="${esc(at(lang, categoryPath(c)))}">${icon(c.icon)}<span>${esc(nameOf(c, lang))}</span></a></li>`;
   const origin = req => siteUrl || `${req.headers['x-forwarded-proto']?.split(',')[0].trim() === 'https' ? 'https' : 'http'}://${req.headers.host || 'localhost'}`;
+  const common = (lang, path) => { // what every page needs for its language and the flag that switches it
+    const other = lang === 'zh' ? 'en' : 'zh';
+    return { lang: LANGS[lang].tag, base: at(lang, ''), otherlang: LANGS[other].tag, otherurl: esc(at(other, path)), flag: FLAGS[other], store: esc(details().name) };
+  };
 
-  function showPage(req, res, { product = null, category = null, q = '', missing = false, order = false }) {
+  function showPage(req, res, lang, { product = null, category = null, q = '', missing = false, order = false }) {
+    const t = (key, ...args) => say(lang, key, ...args);
     const store = details(), storeName = store.name;
     const products = catalog.all(), categories = catalog.categories(), admin = isAdmin(req);
     const hits = category ? products.filter(p => p.cats.includes(category.id)) : find(products, q);
+    const shown = hits.slice(0, PAGE);
     const home = !product && !category && !q && !order;
-    const url = esc(origin(req) + (product ? productPath(product) : category ? categoryPath(category) : order ? '/list' : '/'));
-    const title = product ? `${product.code} | ${storeName}` : category ? `${category.name} | ${storeName}` : order ? `My list | ${storeName}` : q ? `“${q}” | ${storeName}` : storeName;
-    const about = product ? short(product.desc) : category ? `${category.name} from ${storeName}. Search by product code or description.` : `Browse cups, lids, straws and takeout supplies at ${storeName}. Search by product code or description.`;
-    const data = { admin, store, categories, products };
-    html(req, res, missing ? 404 : 200, fill(page, {
-      title: esc(title), about: esc(about), store: esc(storeName), q: esc(q), url,
+    const path = product ? productPath(product) : category ? categoryPath(category) : order ? '/list' : '/';
+    const title = [product ? codeOf(product, lang) : category ? nameOf(category, lang) : order ? t('myList') : q ? t('quoted', q) : '', storeName].filter(Boolean).join(' | ');
+    const about = product ? short(descOf(product, lang)) : category ? t('aboutCategory', nameOf(category, lang), storeName) : t('aboutStore', storeName);
+    const data = { lang, admin, store, categories, products };
+    html(req, res, missing ? 404 : 200, fill(page, lang, {
+      ...common(lang, q ? '/?q=' + encodeURIComponent(q) : path),
+      title: esc(title), about: esc(about), q: esc(q), url: esc(origin(req) + at(lang, path)), enurl: esc(origin(req) + path), zhurl: esc(origin(req) + at('zh', path)),
       robots: q || missing || order ? '<meta name="robots" content="noindex">' : '',
-      ogimage: product ? `<meta property="og:image" content="${esc(origin(req))}/images/${esc(product.image)}">` : '',
-      listhide: product || order ? 'hidden' : '', orderhide: order ? '' : 'hidden', herohide: home ? '' : 'hidden', catshide: home && (categories.length || admin) ? '' : 'hidden', cats: categories.map(tile).join(''), backhide: category ? '' : 'hidden', itemhide: product ? '' : 'hidden',
-      heading: category ? esc(category.name) : q ? `Results for “${esc(q)}”` : 'All products',
-      count: products.length ? `${q ? hits.length + ' of ' : ''}${category ? hits.length : products.length} product${(category ? hits : products).length === 1 ? '' : 's'}` : '',
-      grid: hits.slice(0, PAGE).map(card).join(''),
+      ogimage: product?.image ? `<meta property="og:image" content="${esc(origin(req))}/images/${esc(product.image)}">` : '',
+      listhide: product || order ? 'hidden' : '', orderhide: order ? '' : 'hidden', herohide: home ? '' : 'hidden', catshide: home && (categories.length || admin) ? '' : 'hidden', cats: categories.map(c => tile(c, lang)).join(''), backhide: category ? '' : 'hidden', itemhide: product ? '' : 'hidden',
+      heading: esc(category ? nameOf(category, lang) : q ? t('results', q) : t('allProducts')),
+      count: products.length ? q ? t('countOf', hits.length, products.length) : t('count', hits.length) : '',
+      gridclass: shown.some(p => p.image) ? '' : 'plain', grid: shown.map((p, i) => card(p, i, lang, categories)).join(''),
       notehide: hits.length ? 'hidden' : '',
-      notehead: missing ? 'That product isn’t here' : q && products.length ? `No match for “${esc(q)}”` : category && products.length ? 'Nothing in this category yet' : 'No products yet',
-      notetext: missing ? 'It may have been removed. Try searching for it.' : q && products.length ? 'Check the spelling, or try fewer words.' : 'Check back soon.',
-      itempic: product ? img(product) : '', itemcode: product ? esc(product.code) : '', itemdesc: product ? esc(product.desc) : '',
+      notehead: esc(missing ? t('goneHead') : q && products.length ? t('noMatch', q) : category && products.length ? t('emptyCategory') : t('noProducts')),
+      notetext: esc(missing ? t('goneText') : q && products.length ? t('noMatchText') : t('checkBack')),
+      itempic: product ? pic(product, lang, categories) : '', itemkey: product ? esc(product.image || iconOf(product, categories)) : '', itemcode: product ? esc(codeOf(product, lang)) : '', itemdesc: product ? esc(descOf(product, lang)) : '', itemunit: product ? esc(t('soldBy', product.unit)) : '',
       data: JSON.stringify(data).replace(/</g, '\\u003c'),
     }));
   }
-  const showLogin = (req, res, status = 200, error = '') => html(req, res, status, fill(login, { store: esc(details().name), error: esc(error), errorhide: error ? '' : 'hidden' }));
+  const showLogin = (req, res, lang, status = 200, error = '') => html(req, res, status, fill(login, lang, { ...common(lang, '/admin'), error: error && esc(say(lang, error)), errorhide: error ? '' : 'hidden' }));
 
-  async function api(req, res, path) {
+  async function api(req, res, lang, path) {
+    const problem = (status, key) => json(req, res, status, { error: say(lang, key) });
     // A custom header can't be sent from another website without permission, which blocks forged requests.
-    if (req.headers['x-store'] !== '1') return json(req, res, 403, { error: 'Not allowed.' });
-    if (!isAdmin(req)) return json(req, res, 401, { error: 'Your login has expired.' });
+    if (req.headers['x-store'] !== '1') return problem(403, 'notAllowed');
+    if (!isAdmin(req)) return problem(401, 'expired');
     if (path === '/api/images' && req.method === 'POST') return json(req, res, 201, { image: catalog.saveImage(await readBody(req, 10e6)) });
     const id = Number(/^\/api\/products\/(\d{1,15})$/.exec(path)?.[1] || 0);
     if ((path === '/api/categories' || path === '/api/details') && req.method === 'PUT') {
       let input;
-      try { input = JSON.parse(await readBody(req, 1e5)); } catch (e) { if (e.status) throw e; return json(req, res, 400, { error: 'Bad request.' }); }
+      try { input = JSON.parse(await readBody(req, 1e5)); } catch (e) { if (e.status) throw e; return problem(400, 'badRequest'); }
       if (path === '/api/details') return json(req, res, 200, { details: catalog.saveDetails(input) });
       const categories = catalog.saveCategories(input);
       return json(req, res, 200, { categories, products: catalog.all() });
     }
-    if (id && req.method === 'DELETE') return catalog.remove(id) ? json(req, res, 200, {}) : json(req, res, 404, { error: 'That product was already deleted.' });
+    if (id && req.method === 'DELETE') return catalog.remove(id) ? json(req, res, 200, {}) : problem(404, 'alreadyDeleted');
     if ((id && req.method === 'PUT') || (path === '/api/products' && req.method === 'POST')) {
       let input;
-      try { input = JSON.parse(await readBody(req, 1e5)); } catch (e) { if (e.status) throw e; return json(req, res, 400, { error: 'Bad request.' }); }
+      try { input = JSON.parse(await readBody(req, 1e5)); } catch (e) { if (e.status) throw e; return problem(400, 'badRequest'); }
       const product = id ? catalog.update(id, input) : catalog.add(input);
-      return product ? json(req, res, id ? 200 : 201, { product }) : json(req, res, 404, { error: 'That product was deleted.' });
+      return product ? json(req, res, id ? 200 : 201, { product }) : problem(404, 'wasDeleted');
     }
-    json(req, res, 404, { error: 'Not found.' });
+    problem(404, 'notFound');
   }
 
   async function handle(req, res) {
     if (!URL.canParse(req.url, 'http://x')) return send(req, res, 400, 'text/plain', 'Bad request');
-    const url = new URL(req.url, 'http://x'), path = url.pathname;
-    if (path.startsWith('/api/')) return api(req, res, path);
+    const url = new URL(req.url, 'http://x'), [lang, path] = splitLang(url.pathname);
+    if (path.startsWith('/api/')) return api(req, res, lang, path);
 
     if (path === '/admin' && req.method === 'POST') {
       const given = new URLSearchParams((await readBody(req, 1e4)).toString()).get('password') || '';
       const now = Date.now();
       failures = failures.filter(t => now - t < 60e3);
-      if (failures.length >= 30) return showLogin(req, res, 429, 'Too many attempts. Wait a minute, then try again.');
-      if (!same(given, password)) { failures.push(now); return showLogin(req, res, 401, 'That password isn’t right.'); }
+      if (failures.length >= 30) return showLogin(req, res, lang, 429, 'tooMany');
+      if (!same(given, password)) { failures.push(now); return showLogin(req, res, lang, 401, 'wrongPassword'); }
       const until = String(now + 30 * DAY);
-      return go(res, '/', { 'Set-Cookie': cookie(req, `${until}.${sign(until)}`, 30 * 86400) });
+      return go(res, at(lang, '/'), { 'Set-Cookie': cookie(req, `${until}.${sign(until)}`, 30 * 86400) });
     }
-    if (path === '/logout' && req.method === 'POST') return go(res, '/', { 'Set-Cookie': cookie(req, '', 0) });
+    if (path === '/logout' && req.method === 'POST') return go(res, at(lang, '/'), { 'Set-Cookie': cookie(req, '', 0) });
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
 
-    if (path === '/') return showPage(req, res, { q: (url.searchParams.get('q') || '').trim().slice(0, 200) });
-    if (path === '/list') return showPage(req, res, { order: true });
+    if (url.pathname === '/zh') return go(res, '/zh/' + url.search);
+    // Someone who chose the Chinese flag last time gets it again at the front door. Any other link opens as it is.
+    if (url.pathname === '/' && !url.search && /(?:^|;\s*)lang=zh(?:;|$)/.test(req.headers.cookie || '')) return go(res, '/zh/');
+    if (path === '/') return showPage(req, res, lang, { q: (url.searchParams.get('q') || '').trim().slice(0, 200) });
+    if (path === '/list') return showPage(req, res, lang, { order: true });
     const item = /^\/product\/(\d{1,15})(?:\/|$)/.exec(path);
     if (item) {
       const product = catalog.get(Number(item[1]));
-      if (product && path !== productPath(product)) { res.writeHead(302, { ...HEADERS, Location: productPath(product), 'Cache-Control': 'no-cache' }); return res.end(); }
-      return showPage(req, res, { product, missing: !product });
+      if (product && path !== productPath(product)) { res.writeHead(302, { ...HEADERS, Location: at(lang, productPath(product)), 'Cache-Control': 'no-cache' }); return res.end(); }
+      return showPage(req, res, lang, { product, missing: !product });
     }
     const group = /^\/category\/(\d{1,15})(?:\/|$)/.exec(path);
     if (group) {
       const category = catalog.categories().find(c => c.id === Number(group[1]));
-      if (!category) return go(res, '/');
-      if (path !== categoryPath(category)) { res.writeHead(302, { ...HEADERS, Location: categoryPath(category), 'Cache-Control': 'no-cache' }); return res.end(); }
-      return showPage(req, res, { category });
+      if (!category) return go(res, at(lang, '/'));
+      if (path !== categoryPath(category)) { res.writeHead(302, { ...HEADERS, Location: at(lang, categoryPath(category)), 'Cache-Control': 'no-cache' }); return res.end(); }
+      return showPage(req, res, lang, { category });
     }
-    if (path === '/admin') return isAdmin(req) ? go(res, '/') : showLogin(req, res);
+    if (path === '/admin') return isAdmin(req) ? go(res, at(lang, '/')) : showLogin(req, res, lang);
     if (path === '/healthz') return send(req, res, 200, 'text/plain', 'ok');
 
     const image = path.startsWith('/images/') && path.slice(8);
@@ -171,18 +189,19 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
       res.writeHead(200, { ...head, ...(zip && { 'Content-Encoding': 'gzip' }), 'Content-Length': (zip ? file.zip : file.body).length });
       return res.end(req.method === 'HEAD' ? undefined : zip ? file.zip : file.body);
     }
-    if (path === '/robots.txt') return send(req, res, 200, 'text/plain; charset=utf-8', `User-agent: *\nDisallow: /admin\nSitemap: ${origin(req)}/sitemap.xml\n`);
-    if (path === '/sitemap.xml') return send(req, res, 200, 'application/xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', ...catalog.categories().map(categoryPath), ...catalog.all().map(productPath)].map(u => `<url><loc>${esc(origin(req) + u)}</loc></url>`).join('')}</urlset>`);
-    send(req, res, 404, 'text/plain; charset=utf-8', 'Page not found');
+    if (path === '/robots.txt') return send(req, res, 200, 'text/plain; charset=utf-8', `User-agent: *\nDisallow: /admin\nDisallow: /zh/admin\nSitemap: ${origin(req)}/sitemap.xml\n`);
+    if (path === '/sitemap.xml') return send(req, res, 200, 'application/xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', ...catalog.categories().map(categoryPath), ...catalog.all().map(productPath)].flatMap(u => [u, at('zh', u)]).map(u => `<url><loc>${esc(origin(req) + u)}</loc></url>`).join('')}</urlset>`);
+    send(req, res, 404, 'text/plain; charset=utf-8', say(lang, 'pageNotFound'));
   }
 
   const server = createServer((req, res) => {
     handle(req, res).catch(e => {
       if (res.headersSent) return res.destroy();
-      if (e instanceof Invalid) return json(req, res, e.extra.existing ? 409 : 400, { error: e.message, field: e.field, ...e.extra });
-      if (e.status === 413) return json(req, res, 413, { error: 'That file is too large.', field: 'image' });
+      const [lang] = splitLang(req.url);
+      if (e instanceof Invalid) return json(req, res, e.extra.existing ? 409 : 400, { error: say(lang, e.key, ...e.args), field: e.field, ...e.extra });
+      if (e.status === 413) return json(req, res, 413, { error: say(lang, 'tooLarge'), field: 'image' });
       console.error(e);
-      json(req, res, 500, { error: 'Something went wrong on the server. Try again.' });
+      json(req, res, 500, { error: say(lang, 'broken') });
     });
   });
   server.on('close', () => catalog.close());
@@ -197,6 +216,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       password: process.env.ADMIN_PASSWORD,
       storeName: process.env.STORE_NAME || undefined,
       siteUrl: (process.env.SITE_URL || '').replace(/\/+$/, ''),
+      products: JSON.parse(readFileSync(join(HERE, 'seed/products.json'), 'utf8')),
     });
   } catch (e) { console.error(e.message); process.exit(1); }
   const port = Number(process.env.PORT) || 3000;

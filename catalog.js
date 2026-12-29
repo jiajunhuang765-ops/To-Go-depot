@@ -5,11 +5,13 @@ import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } f
 import { join } from 'node:path';
 import { ICONS, STARTERS } from './public/icons.js';
 import { norm } from './public/search.js';
+import { UNITS } from './public/text.js';
 
 export const IMAGE_NAME = /^[a-f0-9]{24}\.(jpg|png|webp|gif)$/;
 
+// `key` names a sentence in public/text.js, so the server can answer in the reader's language.
 export class Invalid extends Error {
-  constructor(field, message, extra = {}) { super(message); this.field = field; this.extra = extra; }
+  constructor(field, key, args = [], extra = {}) { super(key); this.field = field; this.key = key; this.args = args; this.extra = extra; }
 }
 
 function imageType(b) {
@@ -41,18 +43,25 @@ export function openCatalog(dataDir) {
     category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
     PRIMARY KEY (product_id, category_id)) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
+  // Columns added after the first version, for stores that already have products.
+  for (const [table, column] of [['products', 'description_zh'], ['products', 'unit'], ['categories', 'name_zh']]) {
+    if (db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === column)) continue;
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
+    if (column === 'name_zh') for (const [name, icon, zh] of STARTERS) db.prepare('UPDATE categories SET name_zh = ? WHERE name = ? AND icon = ?').run(zh, name, icon);
+  }
+  const PRODUCT = 'SELECT id, code, description AS desc, description_zh AS descZh, unit, image FROM products';
   const sql = {
-    all: db.prepare('SELECT id, code, description AS desc, image FROM products ORDER BY id DESC'),
-    one: db.prepare('SELECT id, code, description AS desc, image FROM products WHERE id = ?'),
+    all: db.prepare(PRODUCT + ' ORDER BY id DESC'),
+    one: db.prepare(PRODUCT + ' WHERE id = ?'),
     byKey: db.prepare('SELECT id, code FROM products WHERE code_key = ?'),
-    add: db.prepare('INSERT INTO products (code, code_key, description, image, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'),
-    edit: db.prepare('UPDATE products SET code = ?, code_key = ?, description = ?, image = ?, updated_at = ? WHERE id = ?'),
+    add: db.prepare('INSERT INTO products (code, code_key, description, description_zh, unit, image, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
+    edit: db.prepare('UPDATE products SET code = ?, code_key = ?, description = ?, description_zh = ?, unit = ?, image = ?, updated_at = ? WHERE id = ?'),
     del: db.prepare('DELETE FROM products WHERE id = ?'),
-    cats: db.prepare('SELECT id, name, icon FROM categories ORDER BY position, id'),
-    addCat: db.prepare('INSERT INTO categories (name, icon, position) VALUES (?, ?, ?)'),
-    editCat: db.prepare('UPDATE categories SET name = ?, icon = ?, position = ? WHERE id = ?'),
-    details: db.prepare("SELECT value FROM settings WHERE key = 'details'"),
-    setDetails: db.prepare("INSERT INTO settings (key, value) VALUES ('details', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value"),
+    cats: db.prepare('SELECT id, name, name_zh AS nameZh, icon FROM categories ORDER BY position, id'),
+    addCat: db.prepare('INSERT INTO categories (name, name_zh, icon, position) VALUES (?, ?, ?, ?)'),
+    editCat: db.prepare('UPDATE categories SET name = ?, name_zh = ?, icon = ?, position = ? WHERE id = ?'),
+    setting: db.prepare('SELECT value FROM settings WHERE key = ?'),
+    setSetting: db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value'),
     delCat: db.prepare('DELETE FROM categories WHERE id = ?'),
     links: db.prepare('SELECT product_id AS p, category_id AS c FROM product_categories'),
     linksOf: db.prepare('SELECT category_id AS c FROM product_categories WHERE product_id = ?'),
@@ -63,7 +72,7 @@ export function openCatalog(dataDir) {
     db.exec('BEGIN');
     try { const out = work(); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; }
   };
-  if (fresh) together(() => STARTERS.forEach(([name, icon], i) => sql.addCat.run(name, icon, i)));
+  if (fresh) together(() => STARTERS.forEach(([name, icon, zh], i) => sql.addCat.run(name, zh, icon, i)));
   const setLinks = (id, cats) => { sql.unlink.run(id); for (const c of cats) sql.link.run(id, c); };
   const removeImage = name => { if (IMAGE_NAME.test(name)) rmSync(join(imageDir, name), { force: true }); };
 
@@ -75,19 +84,21 @@ export function openCatalog(dataDir) {
 
   function check(input, id) {
     const code = String(input?.code ?? '').trim().replace(/\s+/g, ' ');
-    const desc = String(input?.desc ?? '').replace(/\r\n?/g, '\n').trim();
+    const [desc, descZh] = ['desc', 'descZh'].map(k => String(input?.[k] ?? '').replace(/\r\n?/g, '\n').trim());
+    const unit = UNITS.includes(input?.unit) ? input.unit : '';
     const image = String(input?.image ?? '');
-    if (!code) throw new Invalid('code', 'Enter a product code.');
-    if (code.length > 60) throw new Invalid('code', 'Use 60 characters or fewer for the code.');
-    if (!desc) throw new Invalid('desc', 'Enter a description.');
-    if (desc.length > 4000) throw new Invalid('desc', 'Use 4,000 characters or fewer for the description.');
-    if (!IMAGE_NAME.test(image) || !existsSync(join(imageDir, image))) throw new Invalid('image', 'Choose an image for this product.');
+    if (!code) throw new Invalid('code', 'needCode');
+    if (code.length > 60) throw new Invalid('code', 'longCode');
+    if (!desc && !descZh) throw new Invalid('desc', 'needDesc');
+    if (desc.length > 4000 || descZh.length > 4000) throw new Invalid('desc', 'longDesc');
+    if (image && (!IMAGE_NAME.test(image) || !existsSync(join(imageDir, image)))) throw new Invalid('image', 'badImage');
     const twin = sql.byKey.get(norm(code));
-    if (twin && twin.id !== id) throw new Invalid('code', `${twin.code} is already in the catalog.`, { existing: twin.id });
+    if (twin && twin.id !== id) throw new Invalid('code', 'taken', [twin.code], { existing: twin.id });
     const known = new Set(sql.cats.all().map(c => c.id));
     const cats = (Array.isArray(input?.cats) ? input.cats : []).filter(c => known.has(c));
-    return { code, desc, image, cats };
+    return { code, desc, descZh, unit, image, cats };
   }
+  const values = p => [p.code, norm(p.code), p.desc, p.descZh, p.unit, p.image];
 
   return {
     imageDir,
@@ -100,7 +111,7 @@ export function openCatalog(dataDir) {
     add(input) {
       const p = check(input), now = Date.now();
       return this.get(together(() => {
-        const id = Number(sql.add.run(p.code, norm(p.code), p.desc, p.image, now, now).lastInsertRowid);
+        const id = Number(sql.add.run(...values(p), now, now).lastInsertRowid);
         setLinks(id, p.cats);
         return id;
       }));
@@ -109,7 +120,7 @@ export function openCatalog(dataDir) {
       const old = this.get(id);
       if (!old) return null;
       const p = check({ ...input, image: input?.image || old.image }, id);
-      together(() => { sql.edit.run(p.code, norm(p.code), p.desc, p.image, Date.now(), id); setLinks(id, p.cats); });
+      together(() => { sql.edit.run(...values(p), Date.now(), id); setLinks(id, p.cats); });
       if (p.image !== old.image) removeImage(old.image);
       return this.get(id);
     },
@@ -120,12 +131,12 @@ export function openCatalog(dataDir) {
       removeImage(old.image);
       return true;
     },
-    details: () => ({ name: '', address: '', phone: '', email: '', ...JSON.parse(sql.details.get()?.value || '{}') }),
+    details: () => ({ name: '', address: '', phone: '', email: '', ...JSON.parse(sql.setting.get('details')?.value || '{}') }),
     saveDetails(input) {
       const text = (key, max) => String(input?.[key] ?? '').replace(/\r\n?/g, '\n').trim().slice(0, max);
       const details = { name: text('name', 60), address: text('address', 300), phone: text('phone', 60), email: text('email', 120) };
-      if (!details.name) throw new Invalid('name', 'Enter your store’s name.');
-      sql.setDetails.run(JSON.stringify(details));
+      if (!details.name) throw new Invalid('name', 'needName');
+      sql.setSetting.run('details', JSON.stringify(details));
       return details;
     },
     categories: () => sql.cats.all().map(c => ({ ...c })),
@@ -134,25 +145,48 @@ export function openCatalog(dataDir) {
       const ids = new Set(sql.cats.all().map(c => c.id)), seen = new Set();
       const gone = new Set((Array.isArray(input?.remove) ? input.remove : []).filter(id => ids.has(id)));
       const list = (Array.isArray(input?.list) ? input.list : []).slice(0, 200).map((c, index) => {
-        const name = String(c?.name ?? '').trim().replace(/\s+/g, ' ');
-        if (!name) throw new Invalid('category', 'Give this category a name.', { index });
-        if (name.length > 40) throw new Invalid('category', 'Use 40 characters or fewer for the name.', { index });
-        if (seen.has(norm(name))) throw new Invalid('category', `You already have a category called ${name}.`, { index });
-        seen.add(norm(name));
-        return { id: ids.has(c.id) && !gone.has(c.id) ? c.id : 0, name, icon: Object.hasOwn(ICONS, c.icon) ? c.icon : 'tag' };
+        const [name, nameZh] = ['name', 'nameZh'].map(k => String(c?.[k] ?? '').trim().replace(/\s+/g, ' ')), either = name || nameZh;
+        if (!either) throw new Invalid('category', 'needCategory', [], { index });
+        if (name.length > 40 || nameZh.length > 40) throw new Invalid('category', 'longCategory', [], { index });
+        if (seen.has(norm(either))) throw new Invalid('category', 'twinCategory', [either], { index });
+        seen.add(norm(either));
+        return { id: ids.has(c.id) && !gone.has(c.id) ? c.id : 0, name, nameZh, icon: Object.hasOwn(ICONS, c.icon) ? c.icon : 'tag' };
       });
       together(() => {
         for (const id of gone) sql.delCat.run(id);
-        list.forEach((c, i) => c.id ? sql.editCat.run(c.name, c.icon, i, c.id) : sql.addCat.run(c.name, c.icon, i));
+        list.forEach((c, i) => c.id ? sql.editCat.run(c.name, c.nameZh, c.icon, i, c.id) : sql.addCat.run(c.name, c.nameZh, c.icon, i));
       });
       return this.categories();
     },
     saveImage(bytes) {
       const type = imageType(bytes);
-      if (!type) throw new Invalid('image', 'That file isn’t an image. Choose a JPG, PNG, WebP or GIF.');
+      if (!type) throw new Invalid('image', 'notImage');
       const name = randomBytes(12).toString('hex') + '.' + type;
       writeFileSync(join(imageDir, name), bytes);
       return name;
+    },
+    // Adds a product list that came with the site, once. Codes the store already has are left as they are,
+    // and because the list is marked as done, products edited or deleted later stay that way.
+    load(list) {
+      const mark = 'loaded ' + list.id;
+      if (sql.setting.get(mark)) return null;
+      return together(() => {
+        // Starting categories make way for the list's own, unless they were changed or have products in them.
+        const inUse = new Set(sql.links.all().map(l => l.c));
+        for (const c of sql.cats.all()) if (!inUse.has(c.id) && STARTERS.some(([name, icon]) => name === c.name && icon === c.icon)) sql.delCat.run(c.id);
+        const kept = sql.cats.all();
+        const ids = list.categories.map((c, i) => kept.find(k => norm(k.name) === norm(c.name))?.id ?? Number(sql.addCat.run(c.name, c.nameZh, c.icon, i - list.categories.length).lastInsertRowid));
+        sql.cats.all().forEach((c, i) => sql.editCat.run(c.name, c.nameZh, c.icon, i, c.id));
+        let added = 0; const now = Date.now();
+        for (const item of list.products.toReversed()) { // the newest product is shown first, so the first in the list goes in last
+          if (sql.byKey.get(norm(item.code))) continue;
+          const p = check({ ...item, image: '', cats: item.cat === null ? [] : [ids[item.cat]] });
+          setLinks(Number(sql.add.run(...values(p), now, now).lastInsertRowid), p.cats);
+          added++;
+        }
+        sql.setSetting.run(mark, new Date(now).toISOString());
+        return added;
+      });
     },
     close: () => db.close(),
   };

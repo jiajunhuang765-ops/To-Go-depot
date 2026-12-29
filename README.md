@@ -1,6 +1,6 @@
 # To-Go Depot
 
-A public product catalog. Customers search by product code or description and browse by category, with no account needed. They can also add products and quantities to a list and print it, laid out like an invoice. You log in with one password to manage products and categories.
+A public product catalog. Customers search by product code or description and browse by category, with no account needed. They can also add products and quantities to a list and print it, laid out like an invoice. You log in with one password to manage products and categories. The whole site is in English and Chinese; the flag at the top right switches between them.
 
 It is one small Node server with no packages to install. Products are kept in a single SQLite file and images in a folder beside it, both in `DATA_DIR`.
 
@@ -22,6 +22,16 @@ You need a GitHub account that holds this repository, and a Render account with 
 | `DATA_DIR` | Where products and images are kept. It must be on storage that survives restarts. |
 | `SITE_URL` | Optional, such as `https://www.example.com`. Used in links for search engines. |
 | `PORT` | Defaults to 3000. |
+
+## English and Chinese
+
+The Chinese site has the same pages under `/zh`, so a link to a Chinese page opens in Chinese for anyone. Products and categories have a name in each language. If you fill in only one, both sites show it. Search looks at both languages, whichever site is open. The words on the site itself are in `public/text.js`.
+
+Some product codes include a Chinese name, such as `02055绿像香米`. The English site shows just `02055`.
+
+## The product list that came with the site
+
+`seed/products.json` holds the starting products and categories. They are added once, the first time the site starts with that file. Codes already in your store are left as they are, and anything you edit or delete afterwards stays that way. To change a product, log in and edit it on the site, not in the file. Products without a photo show their category's icon until you add one.
 
 ## Printed lists
 

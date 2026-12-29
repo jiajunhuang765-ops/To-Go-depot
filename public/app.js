@@ -1,16 +1,19 @@
 import { categoryPath, find, norm, productPath, words } from './search.js';
 import { ICONS, icon } from './icons.js';
+import { LANGS, TEXT, UNITS, at, codeOf, descOf, nameOf, say, splitLang } from './text.js';
 
 const $ = id => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
 const PAGE = 60;
-let { admin, store, categories, products } = JSON.parse($('data').textContent);
+let { lang, admin, store, categories, products } = JSON.parse($('data').textContent);
+const t = (key, ...args) => say(lang, key, ...args); // a sentence in the language of this page
+const go = path => at(lang, path);
 let shown = PAGE, route = readRoute();
 
-// ---------- pages: "/", "/?q=words", "/category/3/boba", "/product/12/c-kc16"
+// ---------- pages: "/", "/?q=words", "/category/3/boba", "/product/12/c-kc16", and the same under /zh
 function readRoute() {
-  const m = /^\/(product|category)\/(\d+)/.exec(location.pathname);
-  return { order: location.pathname === '/list', item: m?.[1] === 'product' ? +m[2] : 0, cat: m?.[1] === 'category' ? +m[2] : 0, q: m ? '' : (new URLSearchParams(location.search).get('q') || '').trim() };
+  const [, path] = splitLang(location.pathname), m = /^\/(product|category)\/(\d+)/.exec(path);
+  return { order: path === '/list', item: m?.[1] === 'product' ? +m[2] : 0, cat: m?.[1] === 'category' ? +m[2] : 0, q: m ? '' : (new URLSearchParams(location.search).get('q') || '').trim() };
 }
 function visit(url, focus) {
   history.replaceState({ y: scrollY }, '');
@@ -40,34 +43,39 @@ function paint(el, text, ws) {
   }
   el.append(text.slice(at));
 }
+const iconOf = p => categories.find(c => p.cats.includes(c.id))?.icon || 'box'; // stands in for a missing photo
+const drawing = name => { const box = make('i', { innerHTML: icon(name) }); return box.firstChild; };
 function photo(p, lazy) {
-  const im = make('img', { alt: p.code });
+  if (!p.image) return drawing(iconOf(p));
+  const im = make('img', { alt: codeOf(p, lang) });
   if (lazy) im.loading = 'lazy';
-  im.onerror = () => im.replaceWith('Image unavailable');
+  im.onerror = () => im.replaceWith(t('imageUnavailable'));
   im.src = '/images/' + p.image;
   return im;
 }
+function setPic(box, p, lazy) { // only when it changed, so pictures the server already drew stay put
+  const key = p.image || iconOf(p);
+  if (box.dataset.pic !== key) { box.dataset.pic = key; box.replaceChildren(photo(p, lazy)); }
+}
 const cards = new Map(); // keep the cards the server already drew
-for (const li of $('grid').children) cards.set(+li.dataset.id, { li, image: products.find(p => p.id === +li.dataset.id)?.image });
+for (const li of $('grid').children) cards.set(+li.dataset.id, li);
 function card(p, ws) {
-  let c = cards.get(p.id);
-  if (!c) {
+  let li = cards.get(p.id);
+  if (!li) {
     const a = make('a', { className: 'card' }, make('span', { className: 'pic' }), make('span', { className: 'code' }), make('span', { className: 'desc' }));
-    cards.set(p.id, c = { li: make('li', {}, a, make('div', { className: 'qty' })) });
+    cards.set(p.id, li = make('li', {}, a, make('div', { className: 'qty' })));
   }
-  const [pic, code, desc] = c.li.firstChild.children;
-  c.li.firstChild.href = productPath(p);
-  if (c.image !== p.image) { c.image = p.image; pic.replaceChildren(photo(p, true)); }
-  paint(code, p.code, ws); paint(desc, p.desc, ws);
-  drawQty(c.li.lastChild, p);
-  return c.li;
+  const [pic, code, desc] = li.firstChild.children;
+  li.firstChild.href = go(productPath(p));
+  setPic(pic, p, true); paint(code, codeOf(p, lang), ws); paint(desc, descOf(p, lang), ws);
+  drawQty(li.lastChild, p);
+  return li;
 }
 function note(head, text, button) {
   $('note').hidden = !head;
   $('nh').textContent = head || ''; $('np').textContent = text || '';
   $('nb').hidden = !button; $('nb').textContent = button || '';
 }
-const plural = n => `${n} product${n === 1 ? '' : 's'}`;
 let current = null; // the product or category on screen
 function draw() {
   route = readRoute();
@@ -82,29 +90,31 @@ function draw() {
   $('hero').hidden = !home; $('cats').hidden = !home || !(categories.length || admin);
   $('item').hidden = !item; $('list').hidden = !!item || route.order; $('order').hidden = !route.order; $('catback').hidden = !cat;
   drawCount();
-  document.title = (route.order ? 'My list | ' : item ? item.code + ' | ' : cat ? cat.name + ' | ' : q ? `“${q}” | ` : '') + store.name;
-  $('catlist').replaceChildren(...categories.map(c => { const a = make('a', { href: categoryPath(c), innerHTML: icon(c.icon) }); a.append(make('span', { textContent: c.name })); return make('li', {}, a); }));
+  document.title = [route.order ? t('myList') : item ? codeOf(item, lang) : cat ? nameOf(cat, lang) : q ? t('quoted', q) : '', store.name].filter(Boolean).join(' | ');
+  $('lang').href = at(lang === 'zh' ? 'en' : 'zh', splitLang(location.pathname)[1] + location.search);
+  $('catlist').replaceChildren(...categories.map(c => { const a = make('a', { href: go(categoryPath(c)), innerHTML: icon(c.icon) }); a.append(make('span', { textContent: nameOf(c, lang) })); return make('li', {}, a); }));
 
   if (route.order) return drawOrder();
   if (item) {
     drawQty($('vqty'), item);
-    if ($('vpic').querySelector('img')?.getAttribute('src') !== '/images/' + item.image) $('vpic').replaceChildren(photo(item));
-    $('vcode').textContent = item.code; $('vdesc').textContent = item.desc; disarm();
-    $('vcats').replaceChildren(...categories.filter(c => item.cats.includes(c.id)).map(c => make('a', { href: categoryPath(c), textContent: c.name })));
+    setPic($('vpic'), item); $('vpic').dataset.note = item.image ? '' : t('noPhoto');
+    $('vcode').textContent = codeOf(item, lang); $('vdesc').textContent = descOf(item, lang); $('vunit').textContent = t('soldBy', item.unit); disarm();
+    $('vcats').replaceChildren(...categories.filter(c => item.cats.includes(c.id)).map(c => make('a', { href: go(categoryPath(c)), textContent: nameOf(c, lang) })));
     return;
   }
   const hits = route.item ? [] : cat ? products.filter(p => p.cats.includes(cat.id)) : find(products, q), ws = words(q);
   const total = products.length;
-  $('heading').textContent = cat ? cat.name : q ? `Results for “${q}”` : 'All products';
-  $('count').textContent = !total || route.item ? '' : cat ? plural(hits.length) : q ? `${hits.length} of ${plural(total)}` : plural(total);
+  $('heading').textContent = cat ? nameOf(cat, lang) : q ? t('results', q) : t('allProducts');
+  $('count').textContent = !total || route.item ? '' : q ? t('countOf', hits.length, total) : t('count', hits.length);
   $('grid').replaceChildren(...hits.slice(0, shown).map(p => card(p, ws)));
+  $('grid').className = hits.slice(0, shown).some(p => p.image) ? '' : 'plain';
   $('more').hidden = hits.length <= shown;
   if (hits.length) note();
-  else if (route.item) note('That product isn’t here', 'It may have been removed. Try searching for it.', 'See all products');
-  else if (q && total) note(`No match for “${q}”`, 'Check the spelling, or try fewer words. Search looks at product codes and descriptions.', 'Clear search');
-  else if (admin) note(total ? 'Nothing in this category yet' : 'Your catalog is empty', 'Add a photo, a product code and a description. It shows up on the site right away.', 'Add a product');
-  else if (total) note('Nothing in this category yet', 'Check back soon, or look through everything we carry.', 'See all products');
-  else note('No products yet', 'Check back soon.');
+  else if (route.item) note(t('goneHead'), t('goneText'), t('seeAll'));
+  else if (q && total) note(t('noMatch', q), t('noMatchText'), t('clearSearch'));
+  else if (admin) note(t(total ? 'emptyCategory' : 'catalogEmpty'), t('addFirst'), t('addAProduct'));
+  else if (total) note(t('emptyCategory'), t('emptyCategoryText'), t('seeAll'));
+  else note(t('noProducts'), t('checkBack'));
 }
 let toastTimer;
 function toast(text) {
@@ -140,18 +150,18 @@ function setQty(id, value) {
 function drawCount() {
   const n = order.items.filter(i => products.some(p => p.id === i.id)).length;
   $('listcount').textContent = n; $('listcount').hidden = !n;
-  $('mylist').setAttribute('aria-label', n ? `My list, ${plural(n)}` : 'My list, empty');
+  $('mylist').setAttribute('aria-label', n ? t('myListWith', n) : t('myListEmpty'));
 }
 // "Add to list" until the product is on the list, then − 3 +
 function drawQty(box, p, removed) {
-  const qty = qtyOf(p.id);
+  const qty = qtyOf(p.id), code = codeOf(p, lang);
   if (!qty) {
-    const add = make('button', { type: 'button', className: 'btn line', textContent: 'Add to list', onclick: () => { setQty(p.id, 1); drawQty(box, p); box.querySelector('input').select(); } });
-    add.setAttribute('aria-label', `Add ${p.code} to list`);
+    const add = make('button', { type: 'button', className: 'btn line', textContent: t('addToList'), onclick: () => { setQty(p.id, 1); drawQty(box, p); box.querySelector('input').select(); } });
+    add.setAttribute('aria-label', t('addToListLabel', code));
     return box.replaceChildren(add);
   }
   const input = make('input', { type: 'number', min: 1, max: MAX, step: 1, inputMode: 'numeric', value: qty });
-  input.setAttribute('aria-label', `Quantity of ${p.code}`);
+  input.setAttribute('aria-label', t('quantityOf', code));
   const change = value => {
     setQty(p.id, value);
     if (qtyOf(p.id)) { input.value = qtyOf(p.id); if (removed) drawTotals(); } else if (removed) removed(); else { drawQty(box, p); box.firstChild.focus(); }
@@ -159,13 +169,13 @@ function drawQty(box, p, removed) {
   input.onchange = () => change(input.value);
   input.onfocus = () => input.select();
   input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } };
-  const step = (text, label, by) => { const b = make('button', { type: 'button', textContent: text, onclick: () => change(qtyOf(p.id) + by) }); b.setAttribute('aria-label', `${label}: ${p.code}`); return b; };
-  box.replaceChildren(make('div', { className: 'step' }, step('−', 'One less', -1), input, step('+', 'One more', 1)));
+  const step = (text, label, by) => { const b = make('button', { type: 'button', textContent: text, onclick: () => change(qtyOf(p.id) + by) }); b.setAttribute('aria-label', label); return b; };
+  box.replaceChildren(make('div', { className: 'step' }, step('−', t('oneLess', code), -1), input, step('+', t('oneMore', code), 1)));
 }
 function drawTotals() {
   const total = order.items.reduce((sum, i) => sum + i.qty, 0);
   $('ototal').textContent = total.toLocaleString();
-  $('otext').textContent = `Total quantity, ${plural(order.items.length)}`;
+  $('otext').textContent = t('total', order.items.length);
   for (const i of order.items) { const cell = $('lines').querySelector(`[data-id="${i.id}"] .pq`); if (cell) cell.textContent = i.qty.toLocaleString(); }
 }
 function drawInfo() { // the plain text that goes on paper
@@ -173,13 +183,13 @@ function drawInfo() { // the plain text that goes on paper
   $('billto').textContent = [name, address, phone, email].map(s => s.trim()).filter(Boolean).join('\n');
   $('oposhow').textContent = po; $('porow').hidden = !po.trim();
   $('notesshow').textContent = notes; $('notesbox').hidden = !notes.trim();
-  $('odate').textContent = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  $('odate').textContent = new Date().toLocaleDateString(LANGS[lang].locale, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 function drawOrder() {
   const gone = order.items.filter(i => !products.some(p => p.id === i.id));
   if (gone.length) {
     order.items = order.items.filter(i => !gone.includes(i)); keepOrder(); drawCount();
-    toast(`${plural(gone.length)} no longer sold ${gone.length === 1 ? 'was' : 'were'} taken off your list`);
+    toast(t('dropped', gone.length));
   }
   const any = order.items.length > 0;
   $('onote').hidden = any; $('sheet').hidden = $('oacts').hidden = !any;
@@ -187,12 +197,12 @@ function drawOrder() {
   $('ono').textContent = order.no;
   for (const f of FIELDS) if ($('o' + f) !== document.activeElement) $('o' + f).value = order.info[f];
   $('lines').replaceChildren(...order.items.map(i => {
-    const p = products.find(x => x.id === i.id), box = make('div', { className: 'noprint' });
-    const drop = () => { setQty(p.id, 0); drawOrder(); toast(`Removed ${p.code}`); };
+    const p = products.find(x => x.id === i.id), code = codeOf(p, lang), box = make('div', { className: 'noprint' });
+    const drop = () => { setQty(p.id, 0); drawOrder(); toast(t('removed', code)); };
     const x = make('button', { type: 'button', className: 'x', textContent: '×', onclick: drop });
-    x.setAttribute('aria-label', `Remove ${p.code}`);
-    const pic = make('img', { src: '/images/' + p.image, alt: '', className: 'noprint' });
-    const row = make('tr', {}, make('td', { className: 'n' }, box, make('span', { className: 'pq' })), make('td', { className: 'c' }, pic, make('a', { href: productPath(p), textContent: p.code })), make('td', { className: 'd', textContent: p.desc }), make('td', { className: 'noprint r' }, x));
+    x.setAttribute('aria-label', t('removeLabel', code));
+    const pic = make('span', { className: 'thumb noprint' }, photo(p)); pic.setAttribute('aria-hidden', true);
+    const row = make('tr', {}, make('td', { className: 'n' }, box, make('span', { className: 'pq' })), make('td', { className: 'u', textContent: t('unit')[p.unit] || '' }), make('td', { className: 'c' }, pic, make('a', { href: go(productPath(p)), textContent: code })), make('td', { className: 'd', textContent: descOf(p, lang) }), make('td', { className: 'noprint r' }, x));
     row.dataset.id = p.id; drawQty(box, p, drop);
     return row;
   }));
@@ -201,13 +211,13 @@ function drawOrder() {
 for (const f of FIELDS) $('o' + f).oninput = () => { order.info[f] = $('o' + f).value; keepOrder(); drawInfo(); };
 $('who').onsubmit = e => e.preventDefault();
 let titleWas = '';
-addEventListener('beforeprint', () => { if (!route.order) return; drawInfo(); titleWas = document.title; document.title = `Order list ${order.no}`; });
+addEventListener('beforeprint', () => { if (!route.order) return; drawInfo(); titleWas = document.title; document.title = t('orderFile', order.no); });
 addEventListener('afterprint', () => { if (titleWas) document.title = titleWas; titleWas = ''; });
 $('print').onclick = () => print();
 let clearing = 0;
-const keepList = () => { clearTimeout(clearing); clearing = 0; $('clearlist').textContent = 'Clear list'; };
+const keepList = () => { clearTimeout(clearing); clearing = 0; $('clearlist').textContent = t('clearList'); };
 $('clearlist').onclick = () => { // contact details stay for next time
-  if (!clearing) { $('clearlist').textContent = 'Clear everything?'; clearing = setTimeout(keepList, 5000); return; }
+  if (!clearing) { $('clearlist').textContent = t('clearListSure'); clearing = setTimeout(keepList, 5000); return; }
   keepList(); order.items = []; order.no = ''; order.info.po = order.info.notes = ''; keepOrder(); draw();
 };
 addEventListener('storage', e => { if (e.key === LIST) { order = readOrder(); draw(); } }); // the list changed in another tab
@@ -217,31 +227,34 @@ let typing;
 $('q').oninput = () => {
   $('clear').hidden = !$('q').value; clearTimeout(typing);
   typing = setTimeout(() => {
-    const q = $('q').value.trim(), url = q ? '/?q=' + encodeURIComponent(q) : '/';
+    const q = $('q').value.trim(), url = go(q ? '/?q=' + encodeURIComponent(q) : '/');
     if (route.q) { history.replaceState({ y: 0 }, '', url); shown = PAGE; draw(); scrollTo(0, 0); } else if (q) visit(url);
   }, 90);
 };
 $('searchform').onsubmit = e => { e.preventDefault(); $('q').blur(); };
 $('clear').onclick = () => { $('q').value = ''; $('q').oninput(); $('q').focus(); };
 $('more').onclick = () => { shown += PAGE; draw(); };
-$('nb').onclick = () => $('nb').textContent === 'Add a product' ? openEdit() : visit('/');
-addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && !document.querySelector('dialog[open]')) { e.preventDefault(); $('q').focus(); } });
-$('copy').onclick = async () => { try { await navigator.clipboard.writeText(current.code); toast('Copied ' + current.code); } catch { toast('Copying is blocked by this browser'); } };
+$('nb').onclick = () => $('nb').textContent === t('addAProduct') ? openEdit() : visit(go('/'));
+addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.querySelector('dialog[open]')) { e.preventDefault(); $('q').focus(); } });
+$('copy').onclick = async () => { const code = codeOf(current, lang); try { await navigator.clipboard.writeText(code); toast(t('copied', code)); } catch { toast(t('copyBlocked')); } };
+
+// The flag is an ordinary link to the same page in the other language. Remember the choice for the next visit.
+$('lang').addEventListener('click', () => { document.cookie = `lang=${lang === 'zh' ? 'en' : 'zh'}; path=/; max-age=31536000; samesite=lax`; });
 
 // ---------- admin: talking to the server
 async function api(method, path, body) {
   const raw = body instanceof Blob;
   let r;
-  try { r = await fetch(path, { method, headers: { 'x-store': '1', ...(!raw && { 'content-type': 'application/json' }) }, body: raw ? body : JSON.stringify(body ?? {}) }); }
-  catch { throw { message: 'That didn’t save. Check your connection and try again.' }; }
+  try { r = await fetch(go(path), { method, headers: { 'x-store': '1', ...(!raw && { 'content-type': 'application/json' }) }, body: raw ? body : JSON.stringify(body ?? {}) }); }
+  catch { throw { message: t('offline') }; }
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw { ...d, status: r.status, message: d.error || 'That didn’t save. Try again.' };
+  if (!r.ok) throw { ...d, status: r.status, message: d.error || t('notSaved') };
   return d;
 }
 const fail = (id, text) => { $(id).textContent = text || ''; $(id).hidden = !text; };
 function failSave(id, e) {
   fail(id, e.message);
-  if (e.status === 401) $(id).append(' ', make('a', { href: '/admin', target: '_blank', textContent: 'Log in again' }), ', then come back and save.');
+  if (e.status === 401) $(id).append(' ', make('a', { href: go('/admin'), target: '_blank', textContent: t('loginAgain') }), t('thenSave'));
 }
 document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
 
@@ -251,11 +264,12 @@ function showImage(src) { $('prev').hidden = !src; $('hint').hidden = !!src; src
 function dropImage() { turn++; picked = null; uploaded = ''; if (preview) URL.revokeObjectURL(preview); preview = ''; $('file').value = ''; }
 function openEdit(p = null, cats = p ? p.cats : route.cat ? [route.cat] : []) {
   editing = p; dropImage(); ['eimage', 'ecode', 'edesc', 'esave'].forEach(id => fail(id));
-  $('etitle').textContent = p ? 'Edit ' + p.code : 'Add product';
-  $('save').textContent = p ? 'Save changes' : 'Save product'; $('again').hidden = !!p;
-  $('code').value = p?.code || ''; $('desc').value = p?.desc || ''; showImage(p && '/images/' + p.image);
+  $('etitle').textContent = p ? t('editing', p.code) : t('addProduct');
+  $('save').textContent = p ? t('saveChanges') : t('saveProduct'); $('again').hidden = !!p;
+  $('code').value = p?.code || ''; $('desc').value = p?.desc || ''; $('desczh').value = p?.descZh || ''; showImage(p?.image && '/images/' + p.image);
+  $('unit').replaceChildren(...['', ...UNITS].map(u => make('option', { value: u, textContent: t('soldBy', u) || t('notSet'), selected: u === (p ? p.unit : 'case') })));
   $('pickcats').hidden = !categories.length;
-  $('pills').replaceChildren(...categories.map(c => make('label', {}, make('input', { type: 'checkbox', value: c.id, checked: cats.includes(c.id) }), c.name)));
+  $('pills').replaceChildren(...categories.map(c => make('label', {}, make('input', { type: 'checkbox', value: c.id, checked: cats.includes(c.id) }), nameOf(c, lang))));
   if (!$('edit').open) $('edit').showModal();
   $('edit').scrollTop = 0;
 }
@@ -272,54 +286,53 @@ async function shrink(file) { // white background, longest side 1400 px, JPEG
 async function take(file) {
   if (!file) return;
   fail('eimage');
-  if (file.type && !file.type.startsWith('image/')) return fail('eimage', 'That file isn’t an image. Choose a JPG, PNG, WebP or GIF.');
+  if (file.type && !file.type.startsWith('image/')) return fail('eimage', t('notImage'));
   const mine = ++turn;
   try { const b = await shrink(file); if (mine !== turn) return; dropImage(); picked = b; preview = URL.createObjectURL(b); showImage(preview); }
-  catch { if (mine === turn) fail('eimage', 'This browser can’t read that image. Save it as a JPG or PNG and try again.'); }
+  catch { if (mine === turn) fail('eimage', t('unreadable')); }
 }
 $('file').onchange = e => take(e.target.files[0]);
 for (const n of ['dragenter', 'dragover', 'dragleave', 'drop']) $('edit').addEventListener(n, e => { e.preventDefault(); $('drop').classList.toggle('over', n.length > 8 || n === 'dragover'); });
 $('edit').addEventListener('drop', e => take(e.dataTransfer.files[0]));
 $('edit').addEventListener('paste', e => { const f = [...e.clipboardData.files].find(f => f.type.startsWith('image/')); if (f) { e.preventDefault(); take(f); } });
-$('code').oninput = () => fail('ecode'); $('desc').oninput = () => fail('edesc');
+$('code').oninput = () => fail('ecode'); $('desc').oninput = $('desczh').oninput = () => fail('edesc');
 
 function taken(p) {
-  fail('ecode', p.code + ' is already in the catalog. ');
-  $('ecode').append(make('button', { type: 'button', textContent: 'Edit that product', onclick: () => openEdit(p) }));
+  fail('ecode', t('taken', p.code) + ' ');
+  $('ecode').append(make('button', { type: 'button', textContent: t('editThat'), onclick: () => openEdit(p) }));
 }
 async function save(another) {
   if (busy) return;
   ['eimage', 'ecode', 'edesc', 'esave'].forEach(id => fail(id));
-  const code = $('code').value.trim(), desc = $('desc').value.trim(), was = editing;
+  const code = $('code').value.trim(), desc = $('desc').value.trim(), descZh = $('desczh').value.trim(), unit = $('unit').value, was = editing;
   const cats = [...$('pills').querySelectorAll(':checked')].map(i => +i.value);
   const twin = code && products.find(p => norm(p.code) === norm(code) && p.id !== was?.id);
-  if (!picked && !was) fail('eimage', 'Choose an image for this product.');
-  if (!code) fail('ecode', 'Enter a product code.'); else if (twin) taken(twin);
-  if (!desc) fail('edesc', 'Enter a description.');
-  const first = [['eimage', 'file'], ['ecode', 'code'], ['edesc', 'desc']].find(([id]) => !$(id).hidden);
+  if (!code) fail('ecode', t('needCode')); else if (twin) taken(twin);
+  if (!desc && !descZh) fail('edesc', t('needDesc'));
+  const first = [['ecode', 'code'], ['edesc', lang === 'zh' ? 'desczh' : 'desc']].find(([id]) => !$(id).hidden);
   if (first) return $(first[1]).focus();
-  busy = true; $('save').disabled = $('again').disabled = true; $('save').textContent = 'Saving…';
+  busy = true; $('save').disabled = $('again').disabled = true; $('save').textContent = t('saving');
   try {
     if (picked && !uploaded) uploaded = (await api('POST', '/api/images', picked)).image;
-    const { product } = await api(was ? 'PUT' : 'POST', '/api/products' + (was ? '/' + was.id : ''), { code, desc, cats, image: uploaded });
+    const { product } = await api(was ? 'PUT' : 'POST', '/api/products' + (was ? '/' + was.id : ''), { code, desc, descZh, unit, cats, image: uploaded });
     products = was ? products.map(p => p.id === product.id ? product : p) : [product, ...products];
-    if (route.item === product.id) history.replaceState(history.state, '', productPath(product));
+    if (route.item === product.id) history.replaceState(history.state, '', go(productPath(product)));
     if (another) { openEdit(null, cats); $('code').focus(); } else $('edit').close();
-    draw(); toast((was ? 'Saved ' : 'Added ') + product.code);
+    draw(); toast(t(was ? 'saved' : 'added', codeOf(product, lang)));
   } catch (e) {
     if (e.field && $('e' + e.field)) fail('e' + e.field, e.message); else failSave('esave', e);
-  } finally { busy = false; $('save').disabled = $('again').disabled = false; $('save').textContent = editing ? 'Save changes' : 'Save product'; }
+  } finally { busy = false; $('save').disabled = $('again').disabled = false; $('save').textContent = editing ? t('saveChanges') : t('saveProduct'); }
 }
 $('form').onsubmit = e => { e.preventDefault(); save(false); };
 $('again').onclick = () => save(true);
 $('add').onclick = () => openEdit();
 $('chg').onclick = () => openEdit(current);
 $('edit').addEventListener('close', dropImage);
-function disarm() { clearTimeout(armed); armed = 0; $('del').textContent = 'Delete'; $('del').className = 'btn line'; }
+function disarm() { clearTimeout(armed); armed = 0; $('del').textContent = t('del'); $('del').className = 'btn line'; }
 $('del').onclick = async () => {
-  if (!armed) { $('del').textContent = 'Delete for good?'; $('del').className = 'btn bad'; armed = setTimeout(disarm, 5000); return; }
+  if (!armed) { $('del').textContent = t('delSure'); $('del').className = 'btn bad'; armed = setTimeout(disarm, 5000); return; }
   const p = current; disarm(); $('del').disabled = true;
-  try { await api('DELETE', '/api/products/' + p.id); products = products.filter(x => x.id !== p.id); cards.delete(p.id); visit('/'); toast('Deleted ' + p.code); }
+  try { await api('DELETE', '/api/products/' + p.id); products = products.filter(x => x.id !== p.id); cards.delete(p.id); visit(go('/')); toast(t('deleted', codeOf(p, lang))); }
   catch (e) { toast(e.message); } finally { $('del').disabled = false; }
 };
 
@@ -334,7 +347,7 @@ $('detailsform').onsubmit = async e => {
   try {
     store = (await api('PUT', '/api/details', Object.fromEntries(['name', 'address', 'phone', 'email'].map(f => [f, $('d' + f).value])))).details;
     document.querySelectorAll('[data-store]').forEach(el => { el.textContent = store.name; });
-    $('details').close(); draw(); toast('Store details saved');
+    $('details').close(); draw(); toast(t('detailsSaved'));
   } catch (err) { if (err.field === 'name') { fail('ename', err.message); $('dname').focus(); } else failSave('edetails', err); } finally { $('savedetails').disabled = false; }
 };
 
@@ -343,20 +356,23 @@ let list = [], removed = [], openPicker = null;
 const ARROW = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 function drawRows(focus) {
   $('rows').replaceChildren(...list.map((c, i) => {
-    const say = c.name || 'new category';
-    const button = (label, path, off, run) => { const b = make('button', { type: 'button', innerHTML: ARROW(path), disabled: off, title: label, onclick: run }); b.setAttribute('aria-label', `${label}: ${say}`); return b; };
+    const label = nameOf(c, lang) || t('newCategory');
+    const button = (what, path, off, run) => { const b = make('button', { type: 'button', innerHTML: ARROW(path), disabled: off, title: what, onclick: run }); b.setAttribute('aria-label', `${what}: ${label}`); return b; };
     const move = by => () => { list.splice(i + by, 0, list.splice(i, 1)[0]); drawRows([c, by < 0 ? 0 : 1]); };
-    const pick = make('button', { type: 'button', className: 'ic', innerHTML: icon(c.icon), title: 'Change icon', onclick: () => { openPicker = openPicker === c ? null : c; drawRows([c, 'ic']); } });
-    pick.setAttribute('aria-label', 'Change icon: ' + say); pick.setAttribute('aria-expanded', openPicker === c);
-    const name = make('input', { className: 'field', value: c.name, maxLength: 40, placeholder: 'Category name', oninput: () => { c.name = name.value; fail('ecats'); li.querySelector('.err')?.remove(); } });
-    name.setAttribute('aria-label', 'Category name');
+    const pick = make('button', { type: 'button', className: 'ic', innerHTML: icon(c.icon), title: t('changeIcon'), onclick: () => { openPicker = openPicker === c ? null : c; drawRows([c, 'ic']); } });
+    pick.setAttribute('aria-label', `${t('changeIcon')}: ${label}`); pick.setAttribute('aria-expanded', openPicker === c);
+    const names = make('div', { className: 'names' }, ...(lang === 'zh' ? ['nameZh', 'nameEn'] : ['nameEn', 'nameZh']).map(which => {
+      const key = which === 'nameEn' ? 'name' : 'nameZh';
+      const input = make('input', { className: 'field', value: c[key], maxLength: 40, placeholder: t(which), oninput: () => { c[key] = input.value; fail('ecats'); li.querySelector('.err')?.remove(); } });
+      input.setAttribute('aria-label', t(which)); return input;
+    }));
     const ord = make('div', { className: 'ord' },
-      button('Move up', 'M6 14l6-6 6 6', i === 0, move(-1)), button('Move down', 'M6 10l6 6 6-6', i === list.length - 1, move(1)),
-      button('Delete', 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5', false, () => { list.splice(i, 1); if (c.id) removed.push(c.id); drawRows(); }));
-    const li = make('li', {}, pick, name, ord);
+      button(t('moveUp'), 'M6 14l6-6 6 6', i === 0, move(-1)), button(t('moveDown'), 'M6 10l6 6 6-6', i === list.length - 1, move(1)),
+      button(t('del'), 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5', false, () => { list.splice(i, 1); if (c.id) removed.push(c.id); drawRows(); }));
+    const li = make('li', {}, pick, names, ord);
     if (c.error) li.append(make('p', { className: 'err', textContent: c.error }));
-    if (openPicker === c) li.append(make('div', { className: 'picker' }, ...Object.entries(ICONS).map(([key, [label]]) => {
-      const b = make('button', { type: 'button', className: 'ic', innerHTML: icon(key), title: label, onclick: () => { c.icon = key; openPicker = null; drawRows([c, 'ic']); } });
+    if (openPicker === c) li.append(make('div', { className: 'picker' }, ...Object.entries(ICONS).map(([key, [english]]) => {
+      const label = TEXT[lang].icons?.[key] || english, b = make('button', { type: 'button', className: 'ic', innerHTML: icon(key), title: label, onclick: () => { c.icon = key; openPicker = null; drawRows([c, 'ic']); } });
       b.setAttribute('aria-label', label); b.setAttribute('aria-pressed', c.icon === key); return b;
     })));
     c.li = li; return li;
@@ -366,13 +382,13 @@ function drawRows(focus) {
   (target.disabled ? c.li.querySelector('input') : target).focus();
 }
 $('editcats').onclick = () => { list = categories.map(c => ({ ...c })); removed = []; openPicker = null; fail('ecats'); drawRows(); $('catsedit').showModal(); $('catsedit').scrollTop = 0; };
-$('addcat').onclick = () => { const c = { name: '', icon: 'tag' }; list.push(c); drawRows([c, 'name']); c.li.scrollIntoView({ block: 'center' }); };
+$('addcat').onclick = () => { const c = { name: '', nameZh: '', icon: 'tag' }; list.push(c); drawRows([c, 'name']); c.li.scrollIntoView({ block: 'center' }); };
 $('catsform').onsubmit = async e => {
   e.preventDefault(); if ($('savecats').disabled) return;
   fail('ecats'); list.forEach(c => { delete c.error; }); $('savecats').disabled = true;
   try {
-    ({ categories, products } = await api('PUT', '/api/categories', { list: list.map(({ id, name, icon }) => ({ id, name, icon })), remove: removed }));
-    $('catsedit').close(); draw(); toast('Categories saved');
+    ({ categories, products } = await api('PUT', '/api/categories', { list: list.map(({ id, name, nameZh, icon }) => ({ id, name, nameZh, icon })), remove: removed }));
+    $('catsedit').close(); draw(); toast(t('categoriesSaved'));
   } catch (err) {
     if (list[err.index]) { list[err.index].error = err.message; drawRows([list[err.index], 'name']); } else failSave('ecats', err);
   } finally { $('savecats').disabled = false; }
