@@ -432,27 +432,7 @@
 {"code": "WY-810", "desc": "WY-810 Sushi Box, 500 per case", "descZh": "WY-810 寿司盒，每箱500个", "unit": "case", "cat": 9},
 {"code": "WY-815", "desc": "WY-815 Sushi Box, 450 per case", "descZh": "WY-815 寿司盒，每箱450个", "unit": "case", "cat": 9},
 {"code": "WY-820", "desc": "WY-820 Sushi Box, 400 per case", "descZh": "WY-820 寿司盒，每箱400个", "unit": "case", "cat": 9},
-{"code": "WY-825", "desc": "WY-825 Sushi Box, 300 per case", "descZh": "WY-825 寿司盒，每箱300个", "unit": "case", "cat": 9},
-{"code": "ZZ 0CHJ30(Cut)辣椒段", "desc": "Dried Chili Rings, 6 x 5 lb", "descZh": "干辣椒段，6x5磅", "unit": "case", "cat": 0},
-{"code": "ZZ 0CHJ30(Whole)辣椒干", "desc": "Whole Dried Chili Peppers, 6 x 5 lb", "descZh": "干辣椒（整条），6x5磅", "unit": "case", "cat": 0},
-{"code": "ZZ 0CHJ31(Bag)", "desc": "Whole Dried Chili Peppers, 5 lb", "descZh": "干辣椒（整条），5磅", "unit": "pack", "cat": 0},
-{"code": "ZZ 0CHJCR30(Crushed)碎", "desc": "Crushed Chili, 6 x 5 lb", "descZh": "辣椒碎，6x5磅", "unit": "case", "cat": 0},
-{"code": "ZZ 0GC230", "desc": "Chef's Hoisin Sauce, 6 x 4.85 lb", "descZh": "Chef's 海鲜酱，6x4.85磅", "unit": "case", "cat": 0},
-{"code": "ZZ 50LB MSG", "desc": "Ajinomoto MSG, 50 lb bag", "descZh": "味之素味精，50磅/袋", "unit": "bag", "cat": 0},
-{"code": "ZZ Beef Tendon", "desc": "Beef Tendon, 80 lb", "descZh": "牛筋，80磅", "unit": "case", "cat": 0},
-{"code": "ZZ CS-9001", "desc": "9 x 9 in Clamshell Container, 1 Compartment, 150 per case", "descZh": "9x9英寸环保连盖餐盒（1格），每箱150个", "unit": "case", "cat": 5},
-{"code": "ZZ CS-9003", "desc": "9 x 9 in Clamshell Container, 3 Compartments, 150 per case", "descZh": "9x9英寸环保连盖餐盒（3格），每箱150个", "unit": "case", "cat": 5},
-{"code": "ZZ CX-205(906)", "desc": "9 x 6 in Clamshell Container, 1 Compartment, 150 per case", "descZh": "9x6英寸环保连盖餐盒（1格），每箱150个", "unit": "case", "cat": 5},
-{"code": "ZZ E12", "desc": "E-12 Rectangular Container, 150 per case", "descZh": "E-12 长方形餐盒，每箱150个", "unit": "case", "cat": 4},
-{"code": "ZZ Honey", "desc": "Honey Blend, Plastic Jug, 6 x 5 lb", "descZh": "混合蜂蜜（塑料壶装），6x5磅", "unit": "case", "cat": 0},
-{"code": "ZZ Milk Tea Bags", "desc": "Milk Tea Bag, 1 Compartment, 2,000 per case", "descZh": "奶茶袋（1格），每箱2000个", "unit": "case", "cat": 11},
-{"code": "ZZ N78009CH", "desc": "Kitchen Towel Rolls, 24 rolls per case", "descZh": "厨房纸巾卷，每箱24卷", "unit": "case", "cat": 13},
-{"code": "ZZ NB-36", "desc": "36 oz Microwave Bowl, Black, 120 per case", "descZh": "36oz 微波碗（黑色），每箱120个", "unit": "case", "cat": 4},
-{"code": "ZZ PET107 Lid", "desc": "PET107 Flat Lid, 32 oz, 500 per case", "descZh": "PET107 平盖，32oz，每箱500个", "unit": "case", "cat": 1},
-{"code": "ZZ PP105-32", "desc": "32 oz Milk Tea Cup, 500 per case", "descZh": "32oz 奶茶杯，每箱500个", "unit": "case", "cat": 1},
-{"code": "ZZ PP206", "desc": "9 x 6 in Clamshell Container, Center Slide, 150 per case", "descZh": "9x6英寸环保连盖餐盒（中间卡扣），每箱150个", "unit": "case", "cat": 5},
-{"code": "ZZ W24X24", "desc": "Natural White Bag, 24 x 24 in, 6 mic, 1,000 per case", "descZh": "本白色袋，24x24英寸，6 mic，每箱1000个", "unit": "case", "cat": 11},
-{"code": "ZZ-360 W", "desc": "36 oz Diamond Bowl Combo, White, 150 sets per case", "descZh": "36oz 钻石碗套装（白色），每箱150套", "unit": "case", "cat": 4},
-{"code": "ZZ02126皇家宝塔香米", "desc": "Royal Pagoda Jasmine Rice, 50 lb", "descZh": "皇家宝塔香米，50磅", "unit": "bag", "cat": 0}
-]
+{"code": "WY-825", "desc": "WY-825 Sushi Box, 300 per case", "descZh": "WY-825 寿司盒，每箱300个", "unit": "case", "cat": 9}
+],
+"removed": {"id": "2026-12-29 ZZ codes", "codes": ["ZZ 0CHJ30(Cut)辣椒段", "ZZ 0CHJ30(Whole)辣椒干", "ZZ 0CHJ31(Bag)", "ZZ 0CHJCR30(Crushed)碎", "ZZ 0GC230", "ZZ 50LB MSG", "ZZ Beef Tendon", "ZZ CS-9001", "ZZ CS-9003", "ZZ CX-205(906)", "ZZ E12", "ZZ Honey", "ZZ Milk Tea Bags", "ZZ N78009CH", "ZZ NB-36", "ZZ PET107 Lid", "ZZ PP105-32", "ZZ PP206", "ZZ W24X24", "ZZ-360 W", "ZZ02126皇家宝塔香米"]}
 }

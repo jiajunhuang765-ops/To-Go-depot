@@ -28,7 +28,11 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
   mkdirSync(dataDir, { recursive: true });
   const catalog = openCatalog(dataDir);
   if (list) {
-    try { const added = catalog.load(list); if (added !== null) console.log(`Added ${added} products from the list that came with the site`); }
+    try {
+      const added = catalog.load(list), removed = list.removed && catalog.removeOnce(list.removed);
+      if (added !== null) console.log(`Added ${added} products from the list that came with the site`);
+      if (removed) console.log(`Removed ${removed} products`);
+    }
     catch (e) { console.error('The product list was not loaded:', e); }
   }
   const details = () => { const d = catalog.details(); return { ...d, name: d.name || firstName }; };

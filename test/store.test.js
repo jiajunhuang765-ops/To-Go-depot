@@ -197,7 +197,8 @@ test('both languages have every sentence, and every icon has a name', () => {
 
 const LIST = JSON.parse(readFileSync(new URL('../seed/products.json', import.meta.url)));
 test('the bundled product list is complete', () => {
-  assert.equal(LIST.products.length, 436);
+  assert.equal(LIST.products.length, 415);
+  assert.ok(!LIST.products.some(p => /^zz/i.test(p.code)));
   for (const p of LIST.products) {
     assert.ok(p.code && p.desc && p.descZh && UNITS.includes(p.unit), p.code);
     assert.ok(p.cat === null || LIST.categories[p.cat], p.code);
@@ -221,7 +222,7 @@ test('a store from before keeps its own products and changes when the list is ad
   db.close();
 
   let c = openCatalog(old);
-  assert.equal(c.load(LIST), 435, '10b10 was already there');
+  assert.equal(c.load(LIST), LIST.products.length - 1, '10b10 was already there');
   assert.equal(c.get(1).desc, 'my own words');
   assert.equal(c.details().name, 'Lee Supplies');
   assert.deepEqual(c.categories().map(x => x.name), [...LIST.categories.map(x => x.name), 'My machines', 'Boba'], 'renamed and used categories stay');
@@ -234,7 +235,21 @@ test('a store from before keeps its own products and changes when the list is ad
 
   c = openCatalog(old);
   assert.equal(c.load(LIST), null);
-  assert.equal(c.all().length, 436);
+  assert.equal(c.all().length, LIST.products.length);
   assert.ok(!c.all().some(p => p.code === rice.code), 'a deleted product does not come back');
+  c.close();
+});
+
+test('withdrawn codes are taken off once, and can be added again', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'store-zz-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const c = openCatalog(dir), mine = c.add({ code: 'ZZZ Mine', desc: 'x' });
+  for (const code of LIST.removed.codes) c.add({ code, desc: 'x' });
+  assert.equal(LIST.removed.codes.length, 21);
+  assert.equal(c.removeOnce(LIST.removed), 21);
+  assert.deepEqual(c.all().map(p => p.id), [mine.id]);
+  c.add({ code: 'ZZ Honey', desc: 'back in stock' });
+  assert.equal(c.removeOnce(LIST.removed), null);
+  assert.equal(c.all().length, 2);
   c.close();
 });

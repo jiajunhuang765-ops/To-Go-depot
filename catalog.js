@@ -188,6 +188,14 @@ export function openCatalog(dataDir) {
         return added;
       });
     },
+    // Takes products off the store that the owner asked to have removed, once. The same code can be added again later.
+    removeOnce({ id, codes }) {
+      const mark = 'removed ' + id;
+      if (sql.setting.get(mark)) return null;
+      const gone = codes.map(code => sql.byKey.get(norm(code))).filter(Boolean).filter(p => this.remove(p.id)).length;
+      sql.setSetting.run(mark, new Date().toISOString());
+      return gone;
+    },
     close: () => db.close(),
   };
 }
