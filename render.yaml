@@ -1,0 +1,15 @@
+# One-step setup for Render (render.com): New > Blueprint > pick this repository.
+services:
+  - type: web
+    name: to-go-depot
+    runtime: docker
+    healthCheckPath: /healthz
+    envVars:
+      - key: ADMIN_PASSWORD   # Render asks you to choose it: at least 12 characters
+        sync: false
+      - key: STORE_NAME
+        value: To-Go Depot
+    disk:                     # keeps your products and images between updates
+      name: store-data
+      mountPath: /data
+      sizeGB: 1
