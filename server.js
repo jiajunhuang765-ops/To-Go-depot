@@ -32,6 +32,8 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
       const added = catalog.load(list), removed = list.removed && catalog.removeOnce(list.removed);
       if (added !== null) console.log(`Added ${added} products from the list that came with the site`);
       if (removed) console.log(`Removed ${removed} products`);
+      const reworded = list.reworded && catalog.rewordOnce(list.reworded);
+      if (reworded) console.log(`Changed the description of ${reworded} products`);
     }
     catch (e) { console.error('The product list was not loaded:', e); }
   }

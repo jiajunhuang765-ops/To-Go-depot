@@ -196,6 +196,22 @@ export function openCatalog(dataDir) {
       sql.setSetting.run(mark, new Date().toISOString());
       return gone;
     },
+    // Corrects descriptions the owner asked to have changed, once. One that was edited on the site in the meantime stays.
+    rewordOnce({ id, products }) {
+      const mark = 'reworded ' + id;
+      if (sql.setting.get(mark)) return null;
+      return together(() => {
+        let changed = 0;
+        for (const { code, from, desc, descZh } of products) {
+          const p = this.get(sql.byKey.get(norm(code))?.id ?? 0);
+          if (p?.desc !== from) continue;
+          sql.edit.run(...values({ ...p, desc, descZh }), Date.now(), p.id);
+          changed++;
+        }
+        sql.setSetting.run(mark, new Date().toISOString());
+        return changed;
+      });
+    },
     // Puts the photos that came with the site on their products, once. A product that already has a photo keeps it.
     addPhotos({ id, photos }, folder) {
       const mark = 'photos ' + id;

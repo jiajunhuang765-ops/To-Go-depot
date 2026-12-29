@@ -275,3 +275,18 @@ test('the photos that came with the site go on once, and only where there is no 
   assert.equal(c.addPhotos(PHOTOS, folder), null, 'never a second time');
   c.close(); rmSync(own, { recursive: true });
 });
+
+test('a corrected description goes on once, and not over the owner\'s own wording', () => {
+  const [fix] = LIST.reworded.products, id = c => c.all().find(p => p.code === fix.code).id;
+  assert.equal(LIST.products.find(p => p.code === fix.code).desc, fix.desc, 'a new store starts with the corrected one');
+  for (const [now, changed, after] of [[fix.from, 1, fix.desc], ['My own words', 0, 'My own words']]) {
+    const own = mkdtempSync(join(tmpdir(), 'store-reword-')), c = openCatalog(own);
+    c.load(LIST);
+    c.update(id(c), { ...c.get(id(c)), desc: now, image: c.saveImage(PNG) });
+    const before = c.get(id(c));
+    assert.equal(c.rewordOnce(LIST.reworded), changed);
+    assert.deepEqual(c.get(id(c)), { ...before, desc: after, descZh: changed ? fix.descZh : before.descZh }, 'the photo and category stay');
+    assert.equal(c.rewordOnce(LIST.reworded), null);
+    c.close(); rmSync(own, { recursive: true });
+  }
+});

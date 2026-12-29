@@ -402,7 +402,7 @@
 {"code": "TS13x8x23", "desc": "Plastic T-Shirt Bags, 13 x 8 x 23 in", "descZh": "塑料背心袋，13x8x23英寸", "unit": "case", "cat": 11},
 {"code": "TS15x7x26", "desc": "Plastic T-Shirt Bags, 15 x 7 x 26 in", "descZh": "塑料背心袋，15x7x26英寸", "unit": "case", "cat": 11},
 {"code": "TS8 x 4 x16", "desc": "Plastic T-Shirt Bags, 8 x 4 x 16 in", "descZh": "塑料背心袋，8x4x16英寸", "unit": "case", "cat": 11},
-{"code": "TY-333", "desc": "32 oz Rectangular Black Container, 150 per case", "descZh": "32oz 长方形黑色餐盒，每箱150个", "unit": "case", "cat": 4},
+{"code": "TY-333", "desc": "32 oz Rectangular Black Container, 3 Compartments, 150 per case", "descZh": "32oz 长方形黑色餐盒（3格），每箱150个", "unit": "case", "cat": 4},
 {"code": "TY-96", "desc": "9 x 6 in Clamshell Container, 200 per case", "descZh": "9x6英寸环保连盖餐盒，每箱200个", "unit": "case", "cat": 5},
 {"code": "Un HVF", "desc": "Heavy Duty Fork, Unwrapped, 1,000 per case", "descZh": "加厚叉子（无独立包装），每箱1000个", "unit": "case", "cat": 12},
 {"code": "Un HVS", "desc": "Heavy Duty Soup Spoon, Unwrapped, White, 1,000 per case", "descZh": "加厚汤匙（无独立包装，白色），每箱1000个", "unit": "case", "cat": 12},
@@ -434,5 +434,6 @@
 {"code": "WY-820", "desc": "WY-820 Sushi Box, 400 per case", "descZh": "WY-820 寿司盒，每箱400个", "unit": "case", "cat": 9},
 {"code": "WY-825", "desc": "WY-825 Sushi Box, 300 per case", "descZh": "WY-825 寿司盒，每箱300个", "unit": "case", "cat": 9}
 ],
-"removed": {"id": "2026-12-29 ZZ codes", "codes": ["ZZ 0CHJ30(Cut)辣椒段", "ZZ 0CHJ30(Whole)辣椒干", "ZZ 0CHJ31(Bag)", "ZZ 0CHJCR30(Crushed)碎", "ZZ 0GC230", "ZZ 50LB MSG", "ZZ Beef Tendon", "ZZ CS-9001", "ZZ CS-9003", "ZZ CX-205(906)", "ZZ E12", "ZZ Honey", "ZZ Milk Tea Bags", "ZZ N78009CH", "ZZ NB-36", "ZZ PET107 Lid", "ZZ PP105-32", "ZZ PP206", "ZZ W24X24", "ZZ-360 W", "ZZ02126皇家宝塔香米"]}
+"removed": {"id": "2026-12-29 ZZ codes", "codes": ["ZZ 0CHJ30(Cut)辣椒段", "ZZ 0CHJ30(Whole)辣椒干", "ZZ 0CHJ31(Bag)", "ZZ 0CHJCR30(Crushed)碎", "ZZ 0GC230", "ZZ 50LB MSG", "ZZ Beef Tendon", "ZZ CS-9001", "ZZ CS-9003", "ZZ CX-205(906)", "ZZ E12", "ZZ Honey", "ZZ Milk Tea Bags", "ZZ N78009CH", "ZZ NB-36", "ZZ PET107 Lid", "ZZ PP105-32", "ZZ PP206", "ZZ W24X24", "ZZ-360 W", "ZZ02126皇家宝塔香米"]},
+"reworded": {"id": "2026-12-ty-333", "products": [{"code": "TY-333", "from": "32 oz Rectangular Black Container, 150 per case", "desc": "32 oz Rectangular Black Container, 3 Compartments, 150 per case", "descZh": "32oz 长方形黑色餐盒（3格），每箱150个"}]}
 }
