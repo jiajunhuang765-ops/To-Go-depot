@@ -255,7 +255,9 @@ test('withdrawn codes are taken off once, and can be added again', t => {
 });
 
 test('the photos that came with the site go on once, and only where there is no photo', async () => {
-  const PHOTOS = JSON.parse(readFileSync(new URL('../seed/photos.json', import.meta.url)));
+  const BATCHES = JSON.parse(readFileSync(new URL('../seed/photos.json', import.meta.url))), PHOTOS = { id: 'all', photos: BATCHES.flatMap(b => b.photos) };
+  assert.equal(new Set(BATCHES.map(b => b.id)).size, BATCHES.length);
+  for (const { code } of PHOTOS.photos) assert.ok(LIST.products.some(p => p.code === code), code);
   const folder = new URL('../seed/photos', import.meta.url).pathname, files = readdirSync(folder);
   assert.equal(new Set(PHOTOS.photos.map(p => p.code)).size, PHOTOS.photos.length, 'one photo for each code');
   assert.deepEqual([...new Set(PHOTOS.photos.map(p => p.file))].sort(), files.sort(), 'every file is used and none is missing');
