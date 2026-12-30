@@ -102,7 +102,7 @@ header .wrap{grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;padding-bloc
 #catlist li{width:max(10%,112px)}
 #catlist a{display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;padding:12px 4px;color:inherit;text-decoration:none;font-weight:600;font-size:15px;line-height:1.2;border-radius:10px;overflow-wrap:break-word}
 #catlist span{max-width:100%}
-#catlist svg{width:72px;height:72px;flex:none;transition:transform .2s}
+#catlist svg{width:92px;height:92px;flex:none;transition:transform .2s}
 #catlist a:hover{color:var(--link)}#catlist a:hover svg{transform:translateY(-3px)}
 #editcats{margin-top:22px;background:var(--bg)}
 
@@ -146,7 +146,7 @@ dialog .acts{position:sticky;bottom:0;background:var(--bg);border-top:1px solid 
 .tophead{display:flex;justify-content:space-between;gap:12px}
 .login h1{font-size:32px;line-height:1.1;margin:18px 0 8px}.login .btn{margin-top:4px}
 
-@media(max-width:560px){.flag span{display:none}header .tools{gap:4px}header .tools .btn{padding-inline:10px}.flag{padding:0 5px}.names{grid-template-columns:minmax(0,1fr);gap:4px}#rows li{padding-block:8px}.detail{grid-template-columns:minmax(0,1fr)}#catlist svg{width:60px;height:60px}#catlist a{font-size:14px;padding-block:9px}
+@media(max-width:560px){.flag span{display:none}header .tools{gap:4px}header .tools .btn{padding-inline:10px}.flag{padding:0 5px}.names{grid-template-columns:minmax(0,1fr);gap:4px}#rows li{padding-block:8px}.detail{grid-template-columns:minmax(0,1fr)}#catlist svg{width:78px;height:78px}#catlist a{font-size:14px;padding-block:9px}
 #rows,.lead,.addrow{padding-inline:16px}.err.foot{padding-inline:16px}.ord button{width:30px}#rows li{gap:6px}#rows .field{padding-inline:8px}}
 
 /* add to list, quantities */

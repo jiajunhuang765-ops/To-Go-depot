@@ -238,6 +238,20 @@ export function openCatalog(dataDir) {
         return changed;
       });
     },
+    // Gives categories new icons, once. One that was renamed or given another icon on the site stays.
+    iconsOnce({ id, categories }) {
+      const mark = 'icons ' + id;
+      if (sql.setting.get(mark)) return null;
+      return together(() => {
+        const now = sql.cats.all(); let changed = 0;
+        for (const { name, from, to } of categories) {
+          const c = now.find(c => c.name === name && c.icon === from);
+          if (c) { sql.editCat.run(c.name, c.nameZh, to, now.indexOf(c), c.id); changed++; }
+        }
+        sql.setSetting.run(mark, new Date().toISOString());
+        return changed;
+      });
+    },
     // Puts the photos that came with the site on their products, once. A product that already has a photo keeps it.
     addPhotos({ id, photos }, folder) {
       const mark = 'photos ' + id;

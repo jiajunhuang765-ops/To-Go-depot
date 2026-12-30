@@ -32,6 +32,8 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
       const added = catalog.load(list), removed = list.removed && catalog.removeOnce(list.removed);
       if (added !== null) console.log(`Added ${added} products from the list that came with the site`);
       if (removed) console.log(`Removed ${removed} products`);
+      const drawn = list.icons && catalog.iconsOnce(list.icons);
+      if (drawn) console.log(`Changed the icons of ${drawn} categories`);
       for (const change of list.changes || []) {
         const changed = catalog.changeOnce(change);
         if (changed) console.log(`Changed ${changed} products: ${change.id}`);

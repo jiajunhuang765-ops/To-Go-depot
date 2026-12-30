@@ -345,3 +345,15 @@ test('customers can ask for a product, and only the owner can read it', async ()
   assert.deepEqual((await pageData('/')).requests, []);
   assert.deepEqual(readdirSync(join(dir, 'requests')), [], 'the pictures go too');
 });
+
+test('categories get their new icons once, and the owner\'s own choices stay', () => {
+  for (const { to } of LIST.icons.categories) assert.ok(ICONS[to], to);
+  const own = mkdtempSync(join(tmpdir(), 'store-icons-')), c = openCatalog(own), old = new Map(LIST.icons.categories.map(x => [x.name, x.from]));
+  c.load({ ...LIST, categories: LIST.categories.map(x => ({ ...x, icon: old.get(x.name) || x.icon })) });
+  const set = change => c.saveCategories({ list: c.categories().map(change) }), before = set(x => x.name === 'Bags' ? { ...x, icon: 'truck' } : x);
+  assert.equal(c.iconsOnce(LIST.icons), LIST.icons.categories.length - 1);
+  const wanted = new Map(LIST.icons.categories.map(x => [x.name, x.to]));
+  assert.deepEqual(c.categories(), before.map(x => ({ ...x, icon: x.name === 'Bags' ? 'truck' : wanted.get(x.name) || x.icon })), 'only the icons change, in the same order');
+  assert.equal(c.iconsOnce(LIST.icons), null);
+  c.close(); rmSync(own, { recursive: true });
+});

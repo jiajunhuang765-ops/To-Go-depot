@@ -1,21 +1,21 @@
 {
 "id": "2026-12-29",
 "categories": [
-{"name": "Food & Ingredients", "nameZh": "食品", "icon": "bowl"},
-{"name": "Milk Tea Cups & Straws", "nameZh": "奶茶杯", "icon": "boba"},
-{"name": "Foam Cups & Lids", "nameZh": "泡沫杯、杯盖", "icon": "cup"},
-{"name": "Sauce & Soup Cups", "nameZh": "酱料杯、汤杯", "icon": "soup"},
-{"name": "Plastic Containers", "nameZh": "餐盒", "icon": "salad"},
-{"name": "Eco-Friendly Containers", "nameZh": "环保餐盒", "icon": "eco"},
-{"name": "Foam Containers", "nameZh": "泡沫盒", "icon": "clamshell"},
-{"name": "Clear Containers", "nameZh": "透明盒", "icon": "clear"},
-{"name": "Paper Food Boxes", "nameZh": "纸盒", "icon": "foldbox"},
-{"name": "Sushi Boxes", "nameZh": "寿司盒", "icon": "sushi"},
-{"name": "Foil & Aluminum Pans", "nameZh": "锡纸、铝箔盘", "icon": "foil"},
-{"name": "Bags", "nameZh": "袋子", "icon": "bag"},
-{"name": "Chopsticks & Cutlery", "nameZh": "筷子、叉勺", "icon": "utensils"},
-{"name": "Napkins & Paper Towels", "nameZh": "纸巾", "icon": "roll"},
-{"name": "Gloves, Film & Cleaning", "nameZh": "手套、保鲜膜、洗涤剂", "icon": "gloves"}
+{"name": "Food & Ingredients", "nameZh": "食品", "icon": "groceries"},
+{"name": "Milk Tea Cups & Straws", "nameZh": "奶茶杯", "icon": "milktea"},
+{"name": "Foam Cups & Lids", "nameZh": "泡沫杯、杯盖", "icon": "foamcup"},
+{"name": "Sauce & Soup Cups", "nameZh": "酱料杯、汤杯", "icon": "soupsauce"},
+{"name": "Plastic Containers", "nameZh": "餐盒", "icon": "takeout"},
+{"name": "Eco-Friendly Containers", "nameZh": "环保餐盒", "icon": "ecobox"},
+{"name": "Foam Containers", "nameZh": "泡沫盒", "icon": "foambox"},
+{"name": "Clear Containers", "nameZh": "透明盒", "icon": "clearbox"},
+{"name": "Paper Food Boxes", "nameZh": "纸盒", "icon": "pail"},
+{"name": "Sushi Boxes", "nameZh": "寿司盒", "icon": "sushibox"},
+{"name": "Foil & Aluminum Pans", "nameZh": "锡纸、铝箔盘", "icon": "foilpan"},
+{"name": "Bags", "nameZh": "袋子", "icon": "bags"},
+{"name": "Chopsticks & Cutlery", "nameZh": "筷子、叉勺", "icon": "cutlery"},
+{"name": "Napkins & Paper Towels", "nameZh": "纸巾", "icon": "napkins"},
+{"name": "Gloves, Film & Cleaning", "nameZh": "手套、保鲜膜、洗涤剂", "icon": "cleaning"}
 ],
 "products": [
 {"code": "#1", "desc": "Brown Paper Food Container #1, 450 per case", "descZh": "牛皮纸餐盒 #1，每箱450个", "unit": "case", "cat": 8},
@@ -435,6 +435,23 @@
 {"code": "WY-825", "desc": "WY-825 Sushi Box, 300 per case", "descZh": "WY-825 寿司盒，每箱300个", "unit": "case", "cat": 9}
 ],
 "removed": {"id": "2026-12-29 ZZ codes", "codes": ["ZZ 0CHJ30(Cut)辣椒段", "ZZ 0CHJ30(Whole)辣椒干", "ZZ 0CHJ31(Bag)", "ZZ 0CHJCR30(Crushed)碎", "ZZ 0GC230", "ZZ 50LB MSG", "ZZ Beef Tendon", "ZZ CS-9001", "ZZ CS-9003", "ZZ CX-205(906)", "ZZ E12", "ZZ Honey", "ZZ Milk Tea Bags", "ZZ N78009CH", "ZZ NB-36", "ZZ PET107 Lid", "ZZ PP105-32", "ZZ PP206", "ZZ W24X24", "ZZ-360 W", "ZZ02126皇家宝塔香米"]},
+"icons": {"id": "2026-12-30", "categories": [
+{"name": "Food & Ingredients", "from": "bowl", "to": "groceries"},
+{"name": "Milk Tea Cups & Straws", "from": "boba", "to": "milktea"},
+{"name": "Foam Cups & Lids", "from": "cup", "to": "foamcup"},
+{"name": "Sauce & Soup Cups", "from": "soup", "to": "soupsauce"},
+{"name": "Plastic Containers", "from": "salad", "to": "takeout"},
+{"name": "Eco-Friendly Containers", "from": "eco", "to": "ecobox"},
+{"name": "Foam Containers", "from": "clamshell", "to": "foambox"},
+{"name": "Clear Containers", "from": "clear", "to": "clearbox"},
+{"name": "Paper Food Boxes", "from": "foldbox", "to": "pail"},
+{"name": "Sushi Boxes", "from": "sushi", "to": "sushibox"},
+{"name": "Foil & Aluminum Pans", "from": "foil", "to": "foilpan"},
+{"name": "Bags", "from": "bag", "to": "bags"},
+{"name": "Chopsticks & Cutlery", "from": "utensils", "to": "cutlery"},
+{"name": "Napkins & Paper Towels", "from": "roll", "to": "napkins"},
+{"name": "Gloves, Film & Cleaning", "from": "gloves", "to": "cleaning"}
+]},
 "changes": [
 {"id": "2026-12-ty-333", "products": [{"code": "TY-333", "when": {"desc": "32 oz Rectangular Black Container, 150 per case"}, "set": {"desc": "32 oz Rectangular Black Container, 3 Compartments, 150 per case", "descZh": "32oz 长方形黑色餐盒（3格），每箱150个"}}]},
 {"id": "2026-12-29 calrose out of stock", "products": [{"code": "02124蓬莱米", "set": {"stock": "out"}}]}
