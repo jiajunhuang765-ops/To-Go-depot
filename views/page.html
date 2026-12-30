@@ -21,6 +21,12 @@
   <div class="tools"><a class="btn line" id="mylist" href="{{base}}/list" data-nav>{{t.myList}} <b id="listcount" hidden></b></a><button class="btn" id="add" hidden>{{t.addShort}}<span class="wide">{{t.addRest}}</span></button><a class="flag" id="lang" href="{{otherurl}}" hreflang="{{otherlang}}" lang="{{otherlang}}" title="{{t.switchTo}}" aria-label="{{t.switchTo}}">{{flag}}<span>{{t.switchLabel}}</span></a></div>
 </div></header>
 
+<nav class="cats" id="cats" aria-labelledby="catsh" {{catshide}}><div class="wrap">
+  <h2 id="catsh">{{t.shopByCategory}}</h2>
+  <ul id="catlist">{{cats}}</ul>
+  <button class="btn line" id="editcats" hidden>{{t.editCategories}}</button>
+</div></nav>
+
 <section class="hero" id="hero" {{herohide}}><div class="wrap">
   <div><h1>{{t.heroHead}}</h1><p>{{t.heroText}}</p></div>
   <svg viewBox="24 0 716 330" role="img" aria-label="{{t.heroArt}}">
@@ -41,12 +47,6 @@
     <g fill="#fff"><rect x="574" y="188" width="124" height="11" rx="5.500"/><rect x="574" y="174" width="124" height="11" rx="5.500" fill="#ffe9d6"/><rect x="574" y="160" width="124" height="11" rx="5.500"/><path d="M590 160c4-20 88-20 92 0z" fill="#ffe9d6"/></g>
   </svg>
 </div></section>
-
-<nav class="cats" id="cats" aria-labelledby="catsh" {{catshide}}><div class="wrap">
-  <h2 id="catsh">{{t.shopByCategory}}</h2>
-  <ul id="catlist">{{cats}}</ul>
-  <button class="btn line" id="editcats" hidden>{{t.editCategories}}</button>
-</div></nav>
 
 <main class="wrap">
   <article id="item" {{itemhide}}>
