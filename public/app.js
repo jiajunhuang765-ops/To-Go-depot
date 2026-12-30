@@ -153,26 +153,21 @@ function drawCount() {
   $('mylist').setAttribute('aria-label', n ? t('myListWith', n) : t('myListEmpty'));
 }
 const outNote = () => make('span', { className: 'out', textContent: t('outOfStock') });
-// "Add to list" until the product is on the list, then − 3 +. On the list itself, an amount can still be changed when it runs out.
+// ‹ 0 › on every product: anything above 0 is on the list. On the list itself, an amount can still be changed when it runs out.
 function drawQty(box, p, removed) {
-  const qty = qtyOf(p.id), code = codeOf(p, lang);
+  const code = codeOf(p, lang);
   if (p.stock === 'out' && !removed) return box.replaceChildren(outNote());
-  if (!qty) {
-    const add = make('button', { type: 'button', className: 'btn line', textContent: t('addToList'), onclick: () => { setQty(p.id, 1); drawQty(box, p); box.querySelector('input').select(); } });
-    add.setAttribute('aria-label', t('addToListLabel', code));
-    return box.replaceChildren(add);
-  }
-  const input = make('input', { type: 'number', min: 1, max: MAX, step: 1, inputMode: 'numeric', value: qty });
+  const input = make('input', { type: 'number', min: 0, max: MAX, step: 1, inputMode: 'numeric' });
   input.setAttribute('aria-label', t('quantityOf', code));
-  const change = value => {
-    setQty(p.id, value);
-    if (qtyOf(p.id)) { input.value = qtyOf(p.id); if (removed) drawTotals(); } else if (removed) removed(); else { drawQty(box, p); box.firstChild.focus(); }
-  };
+  const arrow = (path, label, by) => { const b = make('button', { type: 'button', innerHTML: ARROW(path), onclick: () => change(qtyOf(p.id) + by) }); b.setAttribute('aria-label', label); return b; };
+  const less = arrow('M14.500 5l-7 7 7 7', t('oneLess', code), -1), more = arrow('M9.500 5l7 7-7 7', t('oneMore', code), 1);
+  const step = make('div', { className: 'step' }, less, input, more);
+  const show = () => { const qty = qtyOf(p.id); input.value = qty; less.setAttribute('aria-disabled', !qty); step.classList.toggle('some', qty > 0); };
+  const change = value => { setQty(p.id, value); show(); if (removed) qtyOf(p.id) ? drawTotals() : removed(); };
   input.onchange = () => change(input.value);
   input.onfocus = () => input.select();
   input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } };
-  const step = (text, label, by) => { const b = make('button', { type: 'button', textContent: text, onclick: () => change(qtyOf(p.id) + by) }); b.setAttribute('aria-label', label); return b; };
-  box.replaceChildren(make('div', { className: 'step' }, step('−', t('oneLess', code), -1), input, step('+', t('oneMore', code), 1)));
+  show(); box.replaceChildren(step);
 }
 function drawTotals() {
   const total = order.items.reduce((sum, i) => sum + i.qty, 0);
