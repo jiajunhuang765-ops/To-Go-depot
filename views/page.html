@@ -21,6 +21,8 @@
   <div class="tools"><a class="btn line" id="mylist" href="{{base}}/list" data-nav>{{t.myList}} <b id="listcount" hidden></b></a><button class="btn" id="add" hidden>{{t.addShort}}<span class="wide">{{t.addRest}}</span></button><a class="flag" id="lang" href="{{otherurl}}" hreflang="{{otherlang}}" lang="{{otherlang}}" title="{{t.switchTo}}" aria-label="{{t.switchTo}}">{{flag}}<span>{{t.switchLabel}}</span></a></div>
 </div></header>
 
+<p class="reqbar noprint" id="reqbar" hidden><span id="reqtext"></span> <button class="btn" data-requests>{{t.viewRequests}}</button></p>
+
 <nav class="cats" id="cats" aria-labelledby="catsh" {{catshide}}><div class="wrap">
   <h2 id="catsh">{{t.shopByCategory}}</h2>
   <ul id="catlist">{{cats}}</ul>
@@ -89,7 +91,24 @@
   </section>
 </main>
 
-<footer><div class="wrap"><strong data-store>{{store}}</strong><div><button data-details hidden>{{t.storeDetails}}</button><a href="{{base}}/admin" id="login">{{t.storeLogin}}</a><form method="post" action="{{base}}/logout" id="logout" hidden><button>{{t.logOut}}</button></form></div></div></footer>
+<section class="ask noprint" id="ask" aria-labelledby="askh" {{askhide}}><div class="wrap">
+  <h2 id="askh">{{t.askHead}}</h2><p class="hint">{{t.askText}}</p>
+  <form id="askform" novalidate>
+    <div><label for="rfile">{{t.askPicture}}</label>
+      <label class="drop"><input type="file" id="rfile" accept="image/*" aria-describedby="erimage"><img id="rprev" alt="{{t.selectedImage}}" hidden><span id="rhint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4M12 15V4M7.500 8.500 12 4l4.500 4.500"/></svg><b>{{t.chooseImage}}</b>{{t.askPictureHint}}</span></label>
+      <p class="err" id="erimage" role="alert" hidden></p></div>
+    <div><label for="rname">{{t.askName}}</label><input class="field" id="rname" maxlength="120" autocomplete="off">
+      <p class="err" id="ername" role="alert" hidden></p>
+      <label for="rdesc">{{t.askDesc}}</label><textarea class="field" id="rdesc" maxlength="2000" placeholder="{{t.askDescHint}}"></textarea>
+      <p class="err" id="erdesc" role="alert" hidden></p>
+      <label for="rcontact">{{t.askContact}}</label><input class="field" id="rcontact" maxlength="200" autocomplete="off" placeholder="{{t.askContactHint}}">
+      <p class="err" id="ersend" role="alert" hidden></p>
+      <button class="btn" id="rsend">{{t.sendRequest}}</button></div>
+  </form>
+  <div id="askdone" role="status" hidden><h3 id="donehead" tabindex="-1">{{t.requestSent}}</h3><p>{{t.requestSentText}}</p><button class="btn line" id="askagain">{{t.askAnother}}</button></div>
+</div></section>
+
+<footer><div class="wrap"><strong data-store>{{store}}</strong><div><button data-requests hidden>{{t.productRequests}}</button><button data-details hidden>{{t.storeDetails}}</button><a href="{{base}}/admin" id="login">{{t.storeLogin}}</a><form method="post" action="{{base}}/logout" id="logout" hidden><button>{{t.logOut}}</button></form></div></div></footer>
 
 <dialog id="edit" aria-labelledby="etitle"><form id="form" novalidate>
   <div class="top"><h2 id="etitle">{{t.addProduct}}</h2><button type="button" class="x" data-close aria-label="{{t.close}}">×</button></div>
@@ -131,6 +150,10 @@
   <p class="err foot" id="edetails" role="alert" hidden></p>
   <div class="acts"><button type="button" class="btn line" data-close>{{t.cancel}}</button><button class="btn" id="savedetails">{{t.saveDetails}}</button></div>
 </form></dialog>
+<dialog id="requests" aria-labelledby="rtitle">
+  <div class="top"><h2 id="rtitle">{{t.productRequests}}</h2><button type="button" class="x" data-close aria-label="{{t.close}}">×</button></div>
+  <p class="lead" id="noreq">{{t.noRequests}}</p><ul id="reqs"></ul>
+</dialog>
 <div id="toast" role="status" hidden></div>
 <script type="application/json" id="data">{{data}}</script>
 </body>

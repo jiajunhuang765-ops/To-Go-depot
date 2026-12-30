@@ -7,6 +7,7 @@ import { ICONS, STARTERS } from './public/icons.js';
 import { norm } from './public/search.js';
 import { UNITS } from './public/text.js';
 
+const MAX_REQUESTS = 200; // so that requests can never fill the disk
 export const IMAGE_NAME = /^[a-f0-9]{24}\.(jpg|png|webp|gif)$/;
 
 // `key` names a sentence in public/text.js, so the server can answer in the reader's language.
@@ -23,8 +24,8 @@ function imageType(b) {
 }
 
 export function openCatalog(dataDir) {
-  const imageDir = join(dataDir, 'images');
-  mkdirSync(imageDir, { recursive: true });
+  const imageDir = join(dataDir, 'images'), requestDir = join(dataDir, 'requests'); // customers' pictures stay apart: only the owner sees them
+  for (const folder of [imageDir, requestDir]) mkdirSync(folder, { recursive: true });
   const db = new DatabaseSync(join(dataDir, 'store.db'));
   db.exec(`CREATE TABLE IF NOT EXISTS products (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -42,6 +43,8 @@ export function openCatalog(dataDir) {
     product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
     category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
     PRIMARY KEY (product_id, category_id)) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, description TEXT NOT NULL, contact TEXT NOT NULL, image TEXT NOT NULL, created_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
   // Columns added after the first version, for stores that already have products.
   for (const [table, column] of [['products', 'description_zh'], ['products', 'unit'], ['products', 'stock'], ['categories', 'name_zh']]) {
@@ -66,6 +69,9 @@ export function openCatalog(dataDir) {
     links: db.prepare('SELECT product_id AS p, category_id AS c FROM product_categories'),
     linksOf: db.prepare('SELECT category_id AS c FROM product_categories WHERE product_id = ?'),
     link: db.prepare('INSERT OR IGNORE INTO product_categories (product_id, category_id) VALUES (?, ?)'),
+    requests: db.prepare('SELECT id, name, description AS desc, contact, image, created_at AS at FROM requests ORDER BY id DESC'),
+    addRequest: db.prepare('INSERT INTO requests (name, description, contact, image, created_at) VALUES (?, ?, ?, ?, ?)'),
+    delRequest: db.prepare('DELETE FROM requests WHERE id = ? RETURNING image'),
     unlink: db.prepare('DELETE FROM product_categories WHERE product_id = ?'),
   };
   const together = work => { // all of it is saved, or none of it
@@ -164,6 +170,26 @@ export function openCatalog(dataDir) {
       const name = randomBytes(12).toString('hex') + '.' + type;
       writeFileSync(join(imageDir, name), bytes);
       return name;
+    },
+    // ---- products customers asked for
+    requestDir,
+    requests: () => sql.requests.all().map(r => ({ ...r })),
+    addRequest(input) {
+      const text = key => String(input?.[key] ?? '').replace(/\r\n?/g, '\n').trim();
+      const name = text('name').replace(/\s+/g, ' ').slice(0, 120), desc = text('desc').slice(0, 2000), contact = text('contact').slice(0, 200);
+      if (!name) throw new Invalid('rname', 'needRequestName');
+      if (!desc) throw new Invalid('rdesc', 'needRequestDesc');
+      const bytes = Buffer.from(text('picture'), 'base64'), type = imageType(bytes);
+      if (!type) throw new Invalid('rimage', bytes.length ? 'notImage' : 'needPicture');
+      if (sql.requests.all().length >= MAX_REQUESTS) throw new Invalid('', 'requestsFull');
+      const image = randomBytes(12).toString('hex') + '.' + type;
+      writeFileSync(join(requestDir, image), bytes);
+      sql.addRequest.run(name, desc, contact, image, Date.now());
+    },
+    removeRequest(id) {
+      const old = sql.delRequest.get(id);
+      if (old && IMAGE_NAME.test(old.image)) rmSync(join(requestDir, old.image), { force: true });
+      return !!old;
     },
     // Adds a product list that came with the site, once. Codes the store already has are left as they are,
     // and because the list is marked as done, products edited or deleted later stay that way.

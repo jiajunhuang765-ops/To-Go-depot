@@ -5,7 +5,7 @@ import { LANGS, TEXT, UNITS, at, codeOf, descOf, nameOf, say, splitLang } from '
 const $ = id => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
 const PAGE = 60;
-let { lang, admin, store, categories, products } = JSON.parse($('data').textContent);
+let { lang, admin, store, categories, products, requests } = JSON.parse($('data').textContent);
 const t = (key, ...args) => say(lang, key, ...args); // a sentence in the language of this page
 const go = path => at(lang, path);
 let shown = PAGE, route = readRoute();
@@ -86,6 +86,9 @@ function draw() {
   current = item || cat;
   $('add').hidden = $('logout').hidden = $('editcats').hidden = $('chg').hidden = $('del').hidden = !admin;
   document.querySelectorAll('[data-details]').forEach(b => { b.hidden = !admin; });
+  document.querySelectorAll('[data-requests]').forEach(b => { b.hidden = !admin; });
+  $('reqbar').hidden = !admin || !requests.length || route.order; $('reqtext').textContent = t('requestsWaiting', requests.length);
+  $('ask').hidden = route.order;
   $('login').hidden = admin; $('clear').hidden = !$('q').value;
   $('hero').hidden = !home; $('cats').hidden = !home || !(categories.length || admin);
   $('item').hidden = !item; $('list').hidden = !!item || route.order; $('order').hidden = !route.order; $('catback').hidden = !cat;
@@ -348,6 +351,57 @@ $('detailsform').onsubmit = async e => {
     $('details').close(); draw(); toast(t('detailsSaved'));
   } catch (err) { if (err.field === 'name') { fail('ename', err.message); $('dname').focus(); } else failSave('edetails', err); } finally { $('savedetails').disabled = false; }
 };
+
+// ---------- a customer asks for a product the store doesn't have
+let wish = null, wishSeen = '', wishTurn = 0;
+function setWish(blob) {
+  if (wishSeen) URL.revokeObjectURL(wishSeen);
+  wish = blob; wishSeen = blob ? URL.createObjectURL(blob) : '';
+  $('rprev').hidden = !blob; $('rhint').hidden = !!blob;
+  if (blob) $('rprev').src = wishSeen; else { $('rprev').removeAttribute('src'); $('rfile').value = ''; }
+}
+$('rfile').onchange = async e => {
+  const file = e.target.files[0], mine = ++wishTurn;
+  if (!file) return;
+  fail('erimage');
+  try { const b = await shrink(file); if (mine === wishTurn) setWish(b); }
+  catch { if (mine === wishTurn) { setWish(null); fail('erimage', t(file.type && !file.type.startsWith('image/') ? 'notImage' : 'unreadable')); } }
+};
+$('rname').oninput = () => fail('ername'); $('rdesc').oninput = () => fail('erdesc');
+const base64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+$('askform').onsubmit = async e => {
+  e.preventDefault(); if ($('rsend').disabled) return;
+  const name = $('rname').value.trim(), desc = $('rdesc').value.trim(), contact = $('rcontact').value.trim();
+  fail('ername', !name && t('needRequestName')); fail('erdesc', !desc && t('needRequestDesc')); fail('erimage', !wish && t('needPicture')); fail('ersend');
+  const first = [[wish, 'rfile'], [name, 'rname'], [desc, 'rdesc']].find(([given]) => !given);
+  if (first) return $(first[1]).focus();
+  $('rsend').disabled = true; $('rsend').textContent = t('sending');
+  try {
+    await api('POST', '/api/requests', { name, desc, contact, picture: await base64(wish) });
+    $('askform').reset(); setWish(null); $('askform').hidden = true; $('askdone').hidden = false; $('donehead').focus();
+  } catch (err) { fail(err.field && $('e' + err.field) ? 'e' + err.field : 'ersend', err.status ? err.message : t('notSent')); }
+  finally { $('rsend').disabled = false; $('rsend').textContent = t('sendRequest'); }
+};
+$('askagain').onclick = () => { $('askdone').hidden = true; $('askform').hidden = false; $('rname').focus(); };
+
+// ---------- admin: read and delete those requests
+function drawRequests() {
+  $('noreq').hidden = requests.length > 0;
+  $('reqs').replaceChildren(...requests.map(r => {
+    const pic = make('a', { className: 'pic', href: '/requests/' + r.image, target: '_blank' }, make('img', { src: '/requests/' + r.image, alt: '', loading: 'lazy' }));
+    pic.setAttribute('aria-label', t('openPicture', r.name));
+    let sure = 0;
+    const del = make('button', { type: 'button', className: 'btn line', textContent: t('del'), onclick: async () => {
+      if (!sure) { del.textContent = t('delSure'); del.className = 'btn bad'; sure = setTimeout(() => { sure = 0; del.textContent = t('del'); del.className = 'btn line'; }, 5000); return; }
+      clearTimeout(sure); del.disabled = true;
+      try { ({ requests } = await api('DELETE', '/api/requests/' + r.id)); drawRequests(); draw(); toast(t('requestDeleted')); }
+      catch (e) { sure = 0; del.disabled = false; toast(e.message); }
+    } });
+    const when = new Date(r.at).toLocaleDateString(LANGS[lang].locale, { year: 'numeric', month: 'short', day: 'numeric' });
+    return make('li', {}, pic, make('div', {}, make('h3', { textContent: r.name }), make('p', { textContent: r.desc }), make('p', { className: 'hint', textContent: [r.contact, when].filter(Boolean).join(' · ') }), del));
+  }));
+}
+document.querySelectorAll('[data-requests]').forEach(b => { b.onclick = () => { drawRequests(); $('requests').showModal(); $('requests').scrollTop = 0; }; });
 
 // ---------- admin: name, reorder, add and delete categories
 let list = [], removed = [], openPicker = null;

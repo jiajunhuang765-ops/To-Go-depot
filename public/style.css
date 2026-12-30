@@ -166,6 +166,17 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text
 .gone .pic>*{opacity:.5}
 .sheet .out{display:block;min-height:0;background:none;font-size:15px}
 
+/* product requests */
+.ask{background:var(--panel)}.ask .wrap{max-width:900px;padding-block:clamp(32px,4vw,56px)}.ask h2{margin-bottom:6px}.ask .hint{margin-bottom:20px}
+#askform{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:26px}#askform>div{display:flex;flex-direction:column;gap:6px}
+#askform .drop{background:var(--bg);flex:1;aspect-ratio:auto;min-height:260px}#askform .drop img{position:absolute;inset:0}#askform textarea.field{min-height:96px;margin-bottom:12px}#rsend{align-self:start}
+#askform input[aria-describedby]{z-index:1}#donehead{margin:0;font-size:22px;outline:0}#askdone p{margin:4px 0 16px}
+.reqbar{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px 14px;margin:0;padding:8px 16px;border-bottom:1px solid var(--line);font-weight:600}
+#requests{width:min(720px,calc(100vw - 24px))}#noreq{padding-bottom:24px}
+#reqs{list-style:none;margin:0;padding:0 24px}#reqs li{display:grid;grid-template-columns:160px minmax(0,1fr);gap:20px;padding-block:20px;align-items:start}#reqs li+li{border-top:1px solid var(--line)}
+#reqs h3{margin:0 0 4px;font-size:19px;line-height:1.25;overflow-wrap:anywhere}#reqs p{margin:0 0 8px;white-space:pre-line;overflow-wrap:anywhere}
+@media(max-width:560px){#askform{grid-template-columns:minmax(0,1fr)}#askform .drop{min-height:190px}#rsend{align-self:stretch}#reqs{padding-inline:16px}#reqs li{grid-template-columns:96px minmax(0,1fr);gap:14px}}
+
 /* the list, on screen and on paper */
 #order .bar{align-items:center}#order h1{margin:0;font-size:36px;line-height:1.1;outline:0}
 .sheet{border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,36px)}

@@ -315,3 +315,33 @@ test('a product can be out of stock, and come back', async () => {
   assert.equal(rice().length, 0);
   c.close(); rmSync(own, { recursive: true });
 });
+
+test('customers can ask for a product, and only the owner can read it', async () => {
+  cookie = (await login(PASSWORD)).headers.get('set-cookie').split(';')[0];
+  const visitor = { cookie: '', 'x-forwarded-for': '10.0.0.1' }, good = { name: ' Blue  cup ', desc: '16 oz, <b>blue</b>', contact: 'Ann, 555 0100', picture: PNG.toString('base64') };
+  const ask = (body, headers = {}) => call('POST', '/api/requests', body, { ...visitor, ...headers });
+  for (const [missing, field] of [['name', 'rname'], ['desc', 'rdesc'], ['picture', 'rimage']]) {
+    const r = await ask({ ...good, [missing]: '' });
+    assert.deepEqual([r.status, (await r.json()).field], [400, field]);
+  }
+  assert.equal((await ask({ ...good, picture: Buffer.from('<svg onload=alert(1)>').toString('base64') })).status, 400, 'only real pictures');
+  assert.equal((await ask(good, { 'x-store': '' })).status, 403);
+  assert.equal((await ask(good)).status, 201);
+  const [r] = (await pageData('/')).requests;
+  assert.deepEqual([r.name, r.desc, r.contact], ['Blue cup', '16 oz, <b>blue</b>', 'Ann, 555 0100']);
+
+  const seen = await (await fetch(base + '/')).text();
+  assert.ok(!seen.includes('Blue cup') && !seen.includes('555 0100'), 'visitors never get the requests');
+  const picture = '/requests/' + r.image, mine = await fetch(base + picture, { headers: { cookie } });
+  assert.deepEqual([mine.status, mine.headers.get('cache-control')], [200, 'private, no-store']);
+  assert.equal((await fetch(base + picture)).status, 404);
+  assert.equal((await fetch(base + '/images/' + r.image)).status, 404);
+  assert.equal((await call('DELETE', '/api/requests/' + r.id, undefined, visitor)).status, 401);
+
+  for (let i = 0; i < 7; i++) assert.equal((await ask(good)).status, 201);
+  assert.equal((await ask(good)).status, 429, 'one visitor cannot flood the store');
+  assert.equal((await ask(good, { 'x-forwarded-for': '10.0.0.2' })).status, 201);
+  for (const { id } of (await pageData('/')).requests) assert.equal((await call('DELETE', '/api/requests/' + id)).status, 200);
+  assert.deepEqual((await pageData('/')).requests, []);
+  assert.deepEqual(readdirSync(join(dir, 'requests')), [], 'the pictures go too');
+});

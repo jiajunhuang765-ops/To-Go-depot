@@ -37,6 +37,10 @@ To mark a product out of stock, log in, open it, choose Edit product and set Sto
 
 `seed/photos.json` lists the photos in `seed/photos` and the product code each one belongs to, in batches. Each batch is added once in the same way, and only to products that have no photo yet.
 
+## Product requests
+
+A form at the bottom of the site lets customers ask for a product, with a name, a description and a picture. Nothing is emailed. Log in to read the requests: a bar at the top of the site says how many are waiting, and **Product requests** at the bottom opens them. Only you can see them and their pictures. The store keeps up to 200, so delete the ones you are done with.
+
 ## Printed lists
 
 Log in and choose **Store details** at the bottom of the page to set the name, address, phone and email printed at the top. A customer's list stays in their own browser: it is not sent to you, so they print it or save it as a PDF and pass it on.

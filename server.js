@@ -59,7 +59,7 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
     return !!m && Number(m[1]) > Date.now() && same(m[2], sign(m[1]));
   };
   const cookie = (req, value, seconds) => `store_admin=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}` + (req.headers['x-forwarded-proto']?.split(',')[0].trim() === 'https' ? '; Secure' : '');
-  let failures = [];
+  let failures = [], asked = [];
 
   // ---- templates and static files, read once at start
   const page = readFileSync(join(HERE, 'views/page.html'), 'utf8');
@@ -110,13 +110,13 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
     const path = product ? productPath(product) : category ? categoryPath(category) : order ? '/list' : '/';
     const title = [product ? codeOf(product, lang) : category ? nameOf(category, lang) : order ? t('myList') : q ? t('quoted', q) : '', storeName].filter(Boolean).join(' | ');
     const about = product ? short(descOf(product, lang)) : category ? t('aboutCategory', nameOf(category, lang), storeName) : t('aboutStore', storeName);
-    const data = { lang, admin, store, categories, products };
+    const data = { lang, admin, store, categories, products, requests: admin ? catalog.requests() : [] };
     html(req, res, missing ? 404 : 200, fill(page, lang, {
       ...common(lang, q ? '/?q=' + encodeURIComponent(q) : path),
       title: esc(title), about: esc(about), q: esc(q), url: esc(origin(req) + at(lang, path)), enurl: esc(origin(req) + path), zhurl: esc(origin(req) + at('zh', path)),
       robots: q || missing || order ? '<meta name="robots" content="noindex">' : '',
       ogimage: product?.image ? `<meta property="og:image" content="${esc(origin(req))}/images/${esc(product.image)}">` : '',
-      listhide: product || order ? 'hidden' : '', orderhide: order ? '' : 'hidden', herohide: home ? '' : 'hidden', catshide: home && (categories.length || admin) ? '' : 'hidden', cats: categories.map(c => tile(c, lang)).join(''), backhide: category ? '' : 'hidden', itemhide: product ? '' : 'hidden',
+      listhide: product || order ? 'hidden' : '', orderhide: order ? '' : 'hidden', herohide: home ? '' : 'hidden', askhide: order ? 'hidden' : '', catshide: home && (categories.length || admin) ? '' : 'hidden', cats: categories.map(c => tile(c, lang)).join(''), backhide: category ? '' : 'hidden', itemhide: product ? '' : 'hidden',
       heading: esc(category ? nameOf(category, lang) : q ? t('results', q) : t('allProducts')),
       count: products.length ? q ? t('countOf', hits.length, products.length) : t('count', hits.length) : '',
       gridclass: shown.some(p => p.image) ? '' : 'plain', grid: shown.map((p, i) => card(p, i, lang, categories)).join(''),
@@ -133,7 +133,19 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
     const problem = (status, key) => json(req, res, status, { error: say(lang, key) });
     // A custom header can't be sent from another website without permission, which blocks forged requests.
     if (req.headers['x-store'] !== '1') return problem(403, 'notAllowed');
+    if (path === '/api/requests' && req.method === 'POST') { // the one thing a visitor can send
+      const now = Date.now(), who = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim();
+      asked = asked.filter(a => now - a.at < 36e5);
+      if (asked.length >= 40 || asked.filter(a => a.who === who).length >= 8) return problem(429, 'tooManyRequests');
+      let input;
+      try { input = JSON.parse(await readBody(req, 3e6)); } catch (e) { if (e.status) throw e; return problem(400, 'badRequest'); }
+      catalog.addRequest(input);
+      asked.push({ who, at: now });
+      return json(req, res, 201, {});
+    }
     if (!isAdmin(req)) return problem(401, 'expired');
+    const asking = Number(/^\/api\/requests\/(\d{1,15})$/.exec(path)?.[1] || 0);
+    if (asking && req.method === 'DELETE') { catalog.removeRequest(asking); return json(req, res, 200, { requests: catalog.requests() }); }
     if (path === '/api/images' && req.method === 'POST') return json(req, res, 201, { image: catalog.saveImage(await readBody(req, 10e6)) });
     const id = Number(/^\/api\/products\/(\d{1,15})$/.exec(path)?.[1] || 0);
     if ((path === '/api/categories' || path === '/api/details') && req.method === 'PUT') {
@@ -196,6 +208,12 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
       res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES[extname(image)], 'Cache-Control': 'public, max-age=31536000, immutable' });
       if (req.method === 'HEAD') return res.end();
       return createReadStream(join(catalog.imageDir, image)).on('error', () => res.destroy()).pipe(res);
+    }
+    const wanted = path.startsWith('/requests/') && path.slice(10);
+    if (wanted && IMAGE_NAME.test(wanted) && isAdmin(req) && existsSync(join(catalog.requestDir, wanted))) {
+      res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES[extname(wanted)], 'Cache-Control': 'private, no-store' });
+      if (req.method === 'HEAD') return res.end();
+      return createReadStream(join(catalog.requestDir, wanted)).on('error', () => res.destroy()).pipe(res);
     }
     const file = files.get(path);
     if (file) {
