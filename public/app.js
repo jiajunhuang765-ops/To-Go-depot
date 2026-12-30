@@ -16,18 +16,20 @@ function readRoute() {
   return { order: path === '/list', item: m?.[1] === 'product' ? +m[2] : 0, cat: m?.[1] === 'category' ? +m[2] : 0, q: m ? '' : (new URLSearchParams(location.search).get('q') || '').trim() };
 }
 function visit(url, focus) {
-  history.replaceState({ y: scrollY }, '');
-  history.pushState({ y: 0 }, '', url);
+  history.replaceState({ ...history.state, y: scrollY }, '');
+  history.pushState({ y: 0, from: location.pathname + location.search }, '', url);
   shown = PAGE; $('q').value = readRoute().q; draw(); scrollTo(0, 0);
   if (focus) $(route.order ? 'otitle' : route.item ? 'vcode' : 'heading').focus({ preventScroll: true });
 }
 history.scrollRestoration = 'manual';
 addEventListener('popstate', e => { $('q').value = readRoute().q; draw(); scrollTo(0, e.state?.y || 0); });
-addEventListener('pagehide', () => history.replaceState({ y: scrollY }, ''));
+addEventListener('pagehide', () => history.replaceState({ ...history.state, y: scrollY }, ''));
 document.addEventListener('click', e => {
   const a = e.target.closest('a');
   if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !a.matches('.card, [data-nav], #catlist a, .tags a')) return;
-  e.preventDefault(); visit(a.href, true);
+  e.preventDefault();
+  // Back to the page they just came from: the browser's own step back also returns to the same place on it.
+  if (a.matches('.back') && history.state?.from === a.pathname) history.back(); else visit(a.href, true);
 });
 
 // ---------- drawing. Text from the catalog is always set as text, never as HTML.
@@ -98,7 +100,9 @@ function draw() {
   $('catlist').replaceChildren(...categories.map(c => { const a = make('a', { href: go(categoryPath(c)), innerHTML: icon(c.icon) }); a.append(make('span', { textContent: nameOf(c, lang) })); return make('li', {}, a); }));
 
   if (route.order) return drawOrder();
-  if (item) {
+  if (item) { // back to the category they were looking at, or else the product's first one
+    const own = categories.filter(c => item.cats.includes(c.id)), up = own.find(c => go(categoryPath(c)) === history.state?.from) || own[0];
+    $('itemback').href = go(up ? categoryPath(up) : '/'); $('itemback').textContent = up ? nameOf(up, lang) : t('allProducts');
     drawQty($('vqty'), item);
     setPic($('vpic'), item); $('vpic').dataset.note = item.image ? '' : t('noPhoto');
     $('vcode').textContent = codeOf(item, lang); $('vdesc').textContent = descOf(item, lang); $('vunit').textContent = t('soldBy', item.unit); disarm();

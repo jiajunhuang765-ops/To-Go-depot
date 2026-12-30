@@ -52,14 +52,14 @@
 
 <main class="wrap">
   <article id="item" {{itemhide}}>
-    <a class="back" href="{{base}}/" data-nav data-back>{{t.allProducts}}</a>
+    <a class="back" id="itemback" href="{{backurl}}" data-nav>{{backname}}</a>
     <div class="detail"><div class="pic" id="vpic" data-pic="{{itemkey}}">{{itempic}}</div>
     <div><h1 id="vcode" tabindex="-1">{{itemcode}}</h1><p id="vdesc">{{itemdesc}}</p><p class="soldby" id="vunit">{{itemunit}}</p><p class="tags" id="vcats"></p>
       <div class="qty" id="vqty">{{itemstock}}</div>
       <div class="acts"><button class="btn line" id="copy">{{t.copyCode}}</button><button class="btn" id="chg" hidden>{{t.editProduct}}</button><button class="btn line" id="del" hidden>{{t.del}}</button></div></div></div>
   </article>
   <section id="list" {{listhide}}>
-    <a class="back" id="catback" href="{{base}}/" data-nav {{backhide}}>{{t.allCategories}}</a>
+    <a class="back" id="catback" href="{{base}}/" data-nav {{backhide}}>{{t.allProducts}}</a>
     <div class="bar"><h2 id="heading" tabindex="-1">{{heading}}</h2><p id="count" role="status">{{count}}</p></div>
     <div class="note" id="note" {{notehide}}><h3 id="nh">{{notehead}}</h3><p id="np">{{notetext}}</p><button class="btn" id="nb" hidden></button></div>
     <ul id="grid" class="{{gridclass}}">{{grid}}</ul>

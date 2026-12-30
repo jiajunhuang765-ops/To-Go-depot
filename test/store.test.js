@@ -357,3 +357,15 @@ test('categories get their new icons once, and the owner\'s own choices stay', (
   assert.equal(c.iconsOnce(LIST.icons), null);
   c.close(); rmSync(own, { recursive: true });
 });
+
+test('a product leads back to its category, and a category to all products', async () => {
+  cookie = (await login(PASSWORD)).headers.get('set-cookie').split(';')[0];
+  const [cat] = (await pageData('/')).categories, inside = await addProduct('BACK-1', 'In a category', [cat.id]), loose = await addProduct('BACK-2', 'In none');
+  const back = async (path, id) => new RegExp(`id="${id}" href="([^"]+)"[^>]*>([^<]+)<`).exec(await (await fetch(base + path)).text()).slice(1);
+  const [url, name] = await back(`/product/${inside.id}/back-1`, 'itemback');
+  assert.match(url, new RegExp(`^/category/${cat.id}/`));
+  assert.equal(name.replace('&#38;', '&'), cat.name);
+  assert.match((await back(`/zh/product/${inside.id}/back-1`, 'itemback'))[0], new RegExp(`^/zh/category/${cat.id}/`));
+  assert.deepEqual(await back(`/product/${loose.id}/back-2`, 'itemback'), ['/', 'All products']);
+  assert.deepEqual(await back(url, 'catback'), ['/', 'All products']);
+});

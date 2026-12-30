@@ -112,6 +112,7 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
     const path = product ? productPath(product) : category ? categoryPath(category) : order ? '/list' : '/';
     const title = [product ? codeOf(product, lang) : category ? nameOf(category, lang) : order ? t('myList') : q ? t('quoted', q) : '', storeName].filter(Boolean).join(' | ');
     const about = product ? short(descOf(product, lang)) : category ? t('aboutCategory', nameOf(category, lang), storeName) : t('aboutStore', storeName);
+    const parent = product && categories.find(c => product.cats.includes(c.id)); // a product leads back to its category
     const data = { lang, admin, store, categories, products, requests: admin ? catalog.requests() : [] };
     html(req, res, missing ? 404 : 200, fill(page, lang, {
       ...common(lang, q ? '/?q=' + encodeURIComponent(q) : path),
@@ -119,6 +120,7 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
       robots: q || missing || order ? '<meta name="robots" content="noindex">' : '',
       ogimage: product?.image ? `<meta property="og:image" content="${esc(origin(req))}/images/${esc(product.image)}">` : '',
       listhide: product || order ? 'hidden' : '', orderhide: order ? '' : 'hidden', herohide: home ? '' : 'hidden', askhide: order ? 'hidden' : '', catshide: home && (categories.length || admin) ? '' : 'hidden', cats: categories.map(c => tile(c, lang)).join(''), backhide: category ? '' : 'hidden', itemhide: product ? '' : 'hidden',
+      backurl: esc(at(lang, parent ? categoryPath(parent) : '/')), backname: esc(parent ? nameOf(parent, lang) : t('allProducts')),
       heading: esc(category ? nameOf(category, lang) : q ? t('results', q) : t('allProducts')),
       count: products.length ? q ? t('countOf', hits.length, products.length) : t('count', hits.length) : '',
       gridclass: shown.some(p => p.image) ? '' : 'plain', grid: shown.map((p, i) => card(p, i, lang, categories)).join(''),
