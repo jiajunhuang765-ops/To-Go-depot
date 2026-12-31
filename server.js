@@ -4,7 +4,8 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } 
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { IMAGE_NAME, Invalid, openCatalog } from './catalog.js';
+import { IMAGE_NAME, Invalid, PAPER_NAME, openCatalog } from './catalog.js';
+import { STATES } from './public/certificate.js';
 import { icon } from './public/icons.js';
 import { categoryPath, find, productPath } from './public/search.js';
 import { FLAGS, LANGS, TEXT, at, codeOf, descOf, nameOf, say, splitLang } from './public/text.js';
@@ -12,7 +13,7 @@ import { FLAGS, LANGS, TEXT, at, codeOf, descOf, nameOf, say, splitLang } from '
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const PAGE = 60;
 const DAY = 864e5;
-const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif' };
+const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.pdf': 'application/pdf' };
 const HEADERS = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
@@ -62,13 +63,20 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
   };
   const cookie = (req, value, seconds) => `store_admin=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}` + (req.headers['x-forwarded-proto']?.split(',')[0].trim() === 'https' ? '; Secure' : '');
   let failures = [], asked = [];
+  const today = () => new Date().toLocaleDateString('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const tooOften = req => { // what visitors may send in an hour, so nobody can flood the store
+    const now = Date.now(), who = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim();
+    asked = asked.filter(a => now - a.at < 36e5);
+    return asked.length >= 40 || asked.filter(a => a.who === who).length >= 8 ? null : () => asked.push({ who, at: now });
+  };
 
   // ---- templates and static files, read once at start
   const page = readFileSync(join(HERE, 'views/page.html'), 'utf8');
   const login = readFileSync(join(HERE, 'views/login.html'), 'utf8');
-  const files = new Map(['app.js', 'search.js', 'icons.js', 'text.js', 'style.css', 'icon.svg', 'outfit.woff2', 'outfit-license.txt'].map(name => {
+  const registerPage = readFileSync(join(HERE, 'views/register.html'), 'utf8');
+  const files = new Map(['app.js', 'register.js', 'photo.js', 'certificate.js', 'certificate.png', 'search.js', 'icons.js', 'text.js', 'style.css', 'icon.svg', 'outfit.woff2', 'outfit-license.txt'].map(name => {
     const body = readFileSync(join(HERE, 'public', name));
-    return ['/' + name, { body, zip: name.endsWith('.woff2') ? null : gzipSync(body), type: TYPES[extname(name)], etag: `"${createHash('sha256').update(body).digest('hex').slice(0, 20)}"` }];
+    return ['/' + name, { body, zip: /\.(woff2|png)$/.test(name) ? null : gzipSync(body), type: TYPES[extname(name)], etag: `"${createHash('sha256').update(body).digest('hex').slice(0, 20)}"` }];
   }));
 
   function send(req, res, status, type, body, headers = {}) {
@@ -113,7 +121,7 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
     const title = [product ? codeOf(product, lang) : category ? nameOf(category, lang) : order ? t('myList') : q ? t('quoted', q) : '', storeName].filter(Boolean).join(' | ');
     const about = product ? short(descOf(product, lang)) : category ? t('aboutCategory', nameOf(category, lang), storeName) : t('aboutStore', storeName);
     const parent = product && categories.find(c => product.cats.includes(c.id)); // a product leads back to its category
-    const data = { lang, admin, store, categories, products, requests: admin ? catalog.requests() : [] };
+    const data = { lang, admin, store, categories, products, requests: admin ? catalog.requests() : [], registered: admin ? catalog.newRegistrations() : 0 };
     html(req, res, missing ? 404 : 200, fill(page, lang, {
       ...common(lang, q ? '/?q=' + encodeURIComponent(q) : path),
       title: esc(title), about: esc(about), q: esc(q), url: esc(origin(req) + at(lang, path)), enurl: esc(origin(req) + path), zhurl: esc(origin(req) + at('zh', path)),
@@ -133,21 +141,32 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
   }
   const showLogin = (req, res, lang, status = 200, error = '') => html(req, res, status, fill(login, lang, { ...common(lang, '/admin'), error: error && esc(say(lang, error)), errorhide: error ? '' : 'hidden' }));
 
+  const showRegister = (req, res, lang) => html(req, res, 200, fill(registerPage, lang, {
+    ...common(lang, '/register'), enurl: esc(origin(req) + '/register'), zhurl: esc(origin(req) + '/zh/register'), url: esc(origin(req) + at(lang, '/register')),
+    states: STATES.map(s => `<option>${s}</option>`).join(''),
+    data: JSON.stringify({ lang, seller: { name: details().name, address: details().address }, date: today() }).replace(/</g, '\\u003c'),
+  }));
+
   async function api(req, res, lang, path) {
     const problem = (status, key) => json(req, res, status, { error: say(lang, key) });
     // A custom header can't be sent from another website without permission, which blocks forged requests.
     if (req.headers['x-store'] !== '1') return problem(403, 'notAllowed');
-    if (path === '/api/requests' && req.method === 'POST') { // the one thing a visitor can send
-      const now = Date.now(), who = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim();
-      asked = asked.filter(a => now - a.at < 36e5);
-      if (asked.length >= 40 || asked.filter(a => a.who === who).length >= 8) return problem(429, 'tooManyRequests');
+    if ((path === '/api/requests' || path === '/api/register') && req.method === 'POST') { // all that a visitor can send
+      const count = tooOften(req), joining = path === '/api/register';
+      if (!count) return problem(429, 'tooManyRequests');
       let input;
-      try { input = JSON.parse(await readBody(req, 3e6)); } catch (e) { if (e.status) throw e; return problem(400, 'badRequest'); }
-      catalog.addRequest(input);
-      asked.push({ who, at: now });
-      return json(req, res, 201, {});
+      try { input = JSON.parse(await readBody(req, joining ? 9e6 : 3e6)); } catch (e) { if (e.status) throw e; return problem(400, 'badRequest'); }
+      const pdf = joining ? catalog.register(input, details(), today()) : catalog.addRequest(input);
+      count();
+      return joining ? send(req, res, 201, 'application/pdf', pdf, { 'Cache-Control': 'private, no-store' }) : json(req, res, 201, {});
     }
     if (!isAdmin(req)) return problem(401, 'expired');
+    if (path === '/api/registrations' && req.method === 'GET') {
+      catalog.seenRegistrations();
+      return json(req, res, 200, { registrations: catalog.registrations() }, { 'Cache-Control': 'private, no-store' });
+    }
+    const joined = Number(/^\/api\/registrations\/(\d{1,15})$/.exec(path)?.[1] || 0);
+    if (joined && req.method === 'DELETE') { catalog.removeRegistration(joined); return json(req, res, 200, { registrations: catalog.registrations() }, { 'Cache-Control': 'private, no-store' }); }
     const asking = Number(/^\/api\/requests\/(\d{1,15})$/.exec(path)?.[1] || 0);
     if (asking && req.method === 'DELETE') { catalog.removeRequest(asking); return json(req, res, 200, { requests: catalog.requests() }); }
     if (path === '/api/images' && req.method === 'POST') return json(req, res, 201, { image: catalog.saveImage(await readBody(req, 10e6)) });
@@ -190,6 +209,7 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
     // Someone who chose the Chinese flag last time gets it again at the front door. Any other link opens as it is.
     if (url.pathname === '/' && !url.search && /(?:^|;\s*)lang=zh(?:;|$)/.test(req.headers.cookie || '')) return go(res, '/zh/');
     if (path === '/') return showPage(req, res, lang, { q: (url.searchParams.get('q') || '').trim().slice(0, 200) });
+    if (path === '/register') return showRegister(req, res, lang);
     if (path === '/list') return showPage(req, res, lang, { order: true });
     const item = /^\/product\/(\d{1,15})(?:\/|$)/.exec(path);
     if (item) {
@@ -219,6 +239,13 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
       if (req.method === 'HEAD') return res.end();
       return createReadStream(join(catalog.requestDir, wanted)).on('error', () => res.destroy()).pipe(res);
     }
+    const paper = path.startsWith('/registrations/') && path.slice(15);
+    if (paper && PAPER_NAME.test(paper) && isAdmin(req) && existsSync(join(catalog.paperDir, paper))) {
+      const pdf = paper.endsWith('.pdf');
+      res.writeHead(200, { ...(pdf ? { 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline; filename="resale-certificate.pdf"' } : HEADERS), 'Content-Type': TYPES[extname(paper)], 'Cache-Control': 'private, no-store' });
+      if (req.method === 'HEAD') return res.end();
+      return createReadStream(join(catalog.paperDir, paper)).on('error', () => res.destroy()).pipe(res);
+    }
     const file = files.get(path);
     if (file) {
       const head = { ...HEADERS, 'Content-Type': file.type, ETag: file.etag, 'Cache-Control': 'public, no-cache', Vary: 'Accept-Encoding' };
@@ -228,7 +255,7 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
       return res.end(req.method === 'HEAD' ? undefined : zip ? file.zip : file.body);
     }
     if (path === '/robots.txt') return send(req, res, 200, 'text/plain; charset=utf-8', `User-agent: *\nDisallow: /admin\nDisallow: /zh/admin\nSitemap: ${origin(req)}/sitemap.xml\n`);
-    if (path === '/sitemap.xml') return send(req, res, 200, 'application/xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', ...catalog.categories().map(categoryPath), ...catalog.all().map(productPath)].flatMap(u => [u, at('zh', u)]).map(u => `<url><loc>${esc(origin(req) + u)}</loc></url>`).join('')}</urlset>`);
+    if (path === '/sitemap.xml') return send(req, res, 200, 'application/xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/register', ...catalog.categories().map(categoryPath), ...catalog.all().map(productPath)].flatMap(u => [u, at('zh', u)]).map(u => `<url><loc>${esc(origin(req) + u)}</loc></url>`).join('')}</urlset>`);
     send(req, res, 404, 'text/plain; charset=utf-8', say(lang, 'pageNotFound'));
   }
 

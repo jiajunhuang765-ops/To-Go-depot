@@ -6,8 +6,12 @@ import { join } from 'node:path';
 import { ICONS, STARTERS } from './public/icons.js';
 import { norm } from './public/search.js';
 import { UNITS } from './public/text.js';
+import { clean, cleanSignature, isSigned, problems, sellerOf } from './public/certificate.js';
+import { certificatePdf } from './certificate-pdf.js';
 
 const MAX_REQUESTS = 200; // so that requests can never fill the disk
+const MAX_PAPERS = 400e6; // bytes of registration papers
+export const PAPER_NAME = /^[a-f0-9]{24}\.(jpg|png|webp|gif|pdf)$/;
 export const IMAGE_NAME = /^[a-f0-9]{24}\.(jpg|png|webp|gif)$/;
 
 // `key` names a sentence in public/text.js, so the server can answer in the reader's language.
@@ -24,8 +28,8 @@ function imageType(b) {
 }
 
 export function openCatalog(dataDir) {
-  const imageDir = join(dataDir, 'images'), requestDir = join(dataDir, 'requests'); // customers' pictures stay apart: only the owner sees them
-  for (const folder of [imageDir, requestDir]) mkdirSync(folder, { recursive: true });
+  const imageDir = join(dataDir, 'images'), requestDir = join(dataDir, 'requests'), paperDir = join(dataDir, 'registrations'); // customers' pictures stay apart: only the owner sees them
+  for (const folder of [imageDir, requestDir, paperDir]) mkdirSync(folder, { recursive: true });
   const db = new DatabaseSync(join(dataDir, 'store.db'));
   db.exec(`CREATE TABLE IF NOT EXISTS products (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -45,6 +49,8 @@ export function openCatalog(dataDir) {
     PRIMARY KEY (product_id, category_id)) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, description TEXT NOT NULL, contact TEXT NOT NULL, image TEXT NOT NULL, created_at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS registrations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, details TEXT NOT NULL, owner_id TEXT NOT NULL, permit TEXT NOT NULL, certificate TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
   // Columns added after the first version, for stores that already have products.
   for (const [table, column] of [['products', 'description_zh'], ['products', 'unit'], ['products', 'stock'], ['categories', 'name_zh']]) {
@@ -72,6 +78,11 @@ export function openCatalog(dataDir) {
     requests: db.prepare('SELECT id, name, description AS desc, contact, image, created_at AS at FROM requests ORDER BY id DESC'),
     addRequest: db.prepare('INSERT INTO requests (name, description, contact, image, created_at) VALUES (?, ?, ?, ?, ?)'),
     delRequest: db.prepare('DELETE FROM requests WHERE id = ? RETURNING image'),
+    papers: db.prepare('SELECT id, details, owner_id AS ownerId, permit AS permitPic, certificate, created_at AS at FROM registrations ORDER BY id DESC'),
+    addPapers: db.prepare('INSERT INTO registrations (details, owner_id, permit, certificate, created_at) VALUES (?, ?, ?, ?, ?)'),
+    delPapers: db.prepare('DELETE FROM registrations WHERE id = ? RETURNING owner_id, permit, certificate'),
+    unread: db.prepare('SELECT count(*) AS n FROM registrations WHERE seen = 0'),
+    read: db.prepare('UPDATE registrations SET seen = 1'),
     unlink: db.prepare('DELETE FROM product_categories WHERE product_id = ?'),
   };
   const together = work => { // all of it is saved, or none of it
@@ -190,6 +201,32 @@ export function openCatalog(dataDir) {
       const old = sql.delRequest.get(id);
       if (old && IMAGE_NAME.test(old.image)) rmSync(join(requestDir, old.image), { force: true });
       return !!old;
+    },
+    // ---- customers who registered, with their papers
+    paperDir,
+    registrations: () => sql.papers.all().map(({ details, ...r }) => ({ ...JSON.parse(details), ...r })),
+    newRegistrations: () => sql.unread.get().n,
+    seenRegistrations: () => { sql.read.run(); },
+    // Checks everything, makes the signed certificate and keeps it. Returns the PDF for the customer.
+    register(input, seller, date) {
+      const v = clean(input), [[field, key] = []] = Object.entries(problems(v));
+      if (field) throw new Invalid(field, key);
+      const pictures = ['ownerId', 'permitPic'].map(field => {
+        const bytes = Buffer.from(String(input?.[field] ?? ''), 'base64'), type = imageType(bytes);
+        if (!type) throw new Invalid(field, bytes.length ? 'notImage' : 'needThisPicture');
+        return [bytes, type];
+      });
+      const strokes = cleanSignature(input?.signature);
+      if (!isSigned(strokes)) throw new Invalid('signature', 'needSignature');
+      if (readdirSync(paperDir).reduce((sum, name) => sum + statSync(join(paperDir, name)).size, 0) > MAX_PAPERS) throw new Invalid('', 'registrationsFull');
+      const pdf = certificatePdf(v, sellerOf(seller), date, strokes);
+      const names = [...pictures, [pdf, 'pdf']].map(([bytes, type]) => { const name = randomBytes(12).toString('hex') + '.' + type; writeFileSync(join(paperDir, name), bytes, { mode: 0o600 }); return name; });
+      sql.addPapers.run(JSON.stringify(v), ...names, Date.now());
+      return pdf;
+    },
+    removeRegistration(id) {
+      const old = sql.delPapers.get(id);
+      for (const name of Object.values(old || {})) if (PAPER_NAME.test(name)) rmSync(join(paperDir, name), { force: true });
     },
     // Adds a product list that came with the site, once. Codes the store already has are left as they are,
     // and because the list is marked as done, products edited or deleted later stay that way.

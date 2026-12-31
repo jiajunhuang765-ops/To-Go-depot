@@ -41,6 +41,12 @@ To mark a product out of stock, log in, open it, choose Edit product and set Sto
 
 A form at the bottom of the site lets customers ask for a product, with a name, a description and a picture. Nothing is emailed. Log in to read the requests: a bar at the top of the site says how many are waiting, and **Product requests** at the bottom opens them. Only you can see them and their pictures. The store keeps up to 200, so delete the ones you are done with.
 
+## Customer registration
+
+**Register**, at the bottom right of the site, opens a form for a customer's name, restaurant, company, address, phone and Texas sales tax number, with pictures of the owner's ID and the sales tax permit. The answers fill in the state's resale certificate (form 01-339) while they type, and they sign it on the screen. The signed certificate is kept as a PDF.
+
+Log in and open **Registrations** at the bottom of the site to read them. Only you can open the papers. They are kept in `DATA_DIR/registrations`, never in this repository. Your store's name and address on the certificate come from **Store details**, so fill those in first. The blank form is `seed/certificate.pdf`; `public/certificate.js` says where each answer goes.
+
 ## Printed lists
 
 Log in and choose **Store details** at the bottom of the page to set the name, address, phone and email printed at the top. A customer's list stays in their own browser: it is not sent to you, so they print it or save it as a PDF and pass it on.

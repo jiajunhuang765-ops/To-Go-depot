@@ -1,11 +1,12 @@
 import { categoryPath, find, norm, productPath, words } from './search.js';
 import { ICONS, icon } from './icons.js';
+import { base64, shrink } from './photo.js';
 import { LANGS, TEXT, UNITS, at, codeOf, descOf, nameOf, say, splitLang } from './text.js';
 
 const $ = id => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
 const PAGE = 60;
-let { lang, admin, store, categories, products, requests } = JSON.parse($('data').textContent);
+let { lang, admin, store, categories, products, requests, registered } = JSON.parse($('data').textContent);
 const t = (key, ...args) => say(lang, key, ...args); // a sentence in the language of this page
 const go = path => at(lang, path);
 let shown = PAGE, route = readRoute();
@@ -90,6 +91,8 @@ function draw() {
   document.querySelectorAll('[data-details]').forEach(b => { b.hidden = !admin; });
   document.querySelectorAll('[data-requests]').forEach(b => { b.hidden = !admin; });
   $('reqbar').hidden = !admin || !requests.length || route.order; $('reqtext').textContent = t('requestsWaiting', requests.length);
+  document.querySelectorAll('[data-registrations]').forEach(b => { b.hidden = !admin; });
+  $('regbar').hidden = !admin || !registered || route.order; $('regtext').textContent = t('newRegistrations', registered);
   $('ask').hidden = route.order;
   $('login').hidden = admin; $('clear').hidden = !$('q').value;
   $('hero').hidden = !home; $('cats').hidden = !home || !(categories.length || admin);
@@ -249,7 +252,7 @@ $('lang').addEventListener('click', () => { document.cookie = `lang=${lang === '
 async function api(method, path, body) {
   const raw = body instanceof Blob;
   let r;
-  try { r = await fetch(go(path), { method, headers: { 'x-store': '1', ...(!raw && { 'content-type': 'application/json' }) }, body: raw ? body : JSON.stringify(body ?? {}) }); }
+  try { r = await fetch(go(path), { method, headers: { 'x-store': '1', ...(!raw && { 'content-type': 'application/json' }) }, body: method === 'GET' ? undefined : raw ? body : JSON.stringify(body ?? {}) }); }
   catch { throw { message: t('offline') }; }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw { ...d, status: r.status, message: d.error || t('notSaved') };
@@ -277,16 +280,6 @@ function openEdit(p = null, cats = p ? p.cats : route.cat ? [route.cat] : []) {
   $('pills').replaceChildren(...categories.map(c => make('label', {}, make('input', { type: 'checkbox', value: c.id, checked: cats.includes(c.id) }), nameOf(c, lang))));
   if (!$('edit').open) $('edit').showModal();
   $('edit').scrollTop = 0;
-}
-async function shrink(file) { // white background, longest side 1400 px, JPEG
-  const url = URL.createObjectURL(file);
-  try {
-    const im = new Image(); im.src = url; await im.decode();
-    const w = im.naturalWidth || 1000, h = im.naturalHeight || 1000, k = Math.min(1, 1400 / Math.max(w, h));
-    const c = make('canvas', { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) }), x = c.getContext('2d');
-    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
-    return await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('encode')), 'image/jpeg', .88));
-  } finally { URL.revokeObjectURL(url); }
 }
 async function take(file) {
   if (!file) return;
@@ -372,7 +365,6 @@ $('rfile').onchange = async e => {
   catch { if (mine === wishTurn) { setWish(null); fail('erimage', t(file.type && !file.type.startsWith('image/') ? 'notImage' : 'unreadable')); } }
 };
 $('rname').oninput = () => fail('ername'); $('rdesc').oninput = () => fail('erdesc');
-const base64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
 $('askform').onsubmit = async e => {
   e.preventDefault(); if ($('rsend').disabled) return;
   const name = $('rname').value.trim(), desc = $('rdesc').value.trim(), contact = $('rcontact').value.trim();
@@ -388,21 +380,40 @@ $('askform').onsubmit = async e => {
 };
 $('askagain').onclick = () => { $('askdone').hidden = true; $('askform').hidden = false; $('rname').focus(); };
 
+const dayOf = at => new Date(at).toLocaleDateString(LANGS[lang].locale, { year: 'numeric', month: 'short', day: 'numeric' });
+function deleter(run) { // a delete button that asks once more
+  let sure = 0;
+  const calm = () => { clearTimeout(sure); sure = 0; del.disabled = false; del.textContent = t('del'); del.className = 'btn line'; };
+  const del = make('button', { type: 'button', className: 'btn line', textContent: t('del'), onclick: async () => {
+    if (!sure) { del.textContent = t('delSure'); del.className = 'btn bad'; sure = setTimeout(calm, 5000); return; }
+    clearTimeout(sure); del.disabled = true;
+    try { await run(); } catch (e) { calm(); toast(e.message); }
+  } });
+  return del;
+}
+// ---------- admin: customers who registered. Their papers are only fetched when the owner opens the list.
+function drawRegistrations(list) {
+  $('noreg').hidden = list.length > 0; $('noaddress').hidden = !!store.address;
+  $('regs').replaceChildren(...list.map(r => {
+    const paper = (name, key) => make('a', { className: 'btn line', href: '/registrations/' + name, target: '_blank', textContent: t(key) });
+    const about = [[r.company], [`${r.first} ${r.last}`, r.title], [r.phone, r.email], [r.street, r.city, `${r.state} ${r.zip}`], [t('taxNo', r.permit)]].map(part => part.filter(Boolean).join(', ')).join('\n');
+    return make('li', {}, make('h3', { textContent: r.restaurant }), make('p', { textContent: about }), make('p', { className: 'hint', textContent: dayOf(r.at) }),
+      make('div', { className: 'papers' }, paper(r.certificate, 'seeCertificate'), paper(r.ownerId, 'seeOwnerId'), paper(r.permitPic, 'seePermit'), deleter(async () => { drawRegistrations((await api('DELETE', '/api/registrations/' + r.id)).registrations); toast(t('registrationDeleted')); })));
+  }));
+}
+document.querySelectorAll('[data-registrations]').forEach(b => { b.onclick = async () => {
+  try { drawRegistrations((await api('GET', '/api/registrations')).registrations); registered = 0; draw(); $('registrations').showModal(); $('registrations').scrollTop = 0; }
+  catch (e) { toast(e.message); }
+}; });
+
 // ---------- admin: read and delete those requests
 function drawRequests() {
   $('noreq').hidden = requests.length > 0;
   $('reqs').replaceChildren(...requests.map(r => {
     const pic = make('a', { className: 'pic', href: '/requests/' + r.image, target: '_blank' }, make('img', { src: '/requests/' + r.image, alt: '', loading: 'lazy' }));
     pic.setAttribute('aria-label', t('openPicture', r.name));
-    let sure = 0;
-    const del = make('button', { type: 'button', className: 'btn line', textContent: t('del'), onclick: async () => {
-      if (!sure) { del.textContent = t('delSure'); del.className = 'btn bad'; sure = setTimeout(() => { sure = 0; del.textContent = t('del'); del.className = 'btn line'; }, 5000); return; }
-      clearTimeout(sure); del.disabled = true;
-      try { ({ requests } = await api('DELETE', '/api/requests/' + r.id)); drawRequests(); draw(); toast(t('requestDeleted')); }
-      catch (e) { sure = 0; del.disabled = false; toast(e.message); }
-    } });
-    const when = new Date(r.at).toLocaleDateString(LANGS[lang].locale, { year: 'numeric', month: 'short', day: 'numeric' });
-    return make('li', {}, pic, make('div', {}, make('h3', { textContent: r.name }), make('p', { textContent: r.desc }), make('p', { className: 'hint', textContent: [r.contact, when].filter(Boolean).join(' · ') }), del));
+    const del = deleter(async () => { ({ requests } = await api('DELETE', '/api/requests/' + r.id)); drawRequests(); draw(); toast(t('requestDeleted')); });
+    return make('li', {}, pic, make('div', {}, make('h3', { textContent: r.name }), make('p', { textContent: r.desc }), make('p', { className: 'hint', textContent: [r.contact, dayOf(r.at)].filter(Boolean).join(' · ') }), del));
   }));
 }
 document.querySelectorAll('[data-requests]').forEach(b => { b.onclick = () => { drawRequests(); $('requests').showModal(); $('requests').scrollTop = 0; }; });

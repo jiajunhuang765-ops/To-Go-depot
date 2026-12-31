@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { createStore } from '../server.js';
 import { openCatalog } from '../catalog.js';
 import { ICONS, STARTERS } from '../public/icons.js';
+import { clean, layout, sellerOf } from '../public/certificate.js';
 import { find } from '../public/search.js';
 import { TEXT, UNITS, codeOf } from '../public/text.js';
 
@@ -368,4 +369,46 @@ test('a product leads back to its category, and a category to all products', asy
   assert.match((await back(`/zh/product/${inside.id}/back-1`, 'itemback'))[0], new RegExp(`^/zh/category/${cat.id}/`));
   assert.deepEqual(await back(`/product/${loose.id}/back-2`, 'itemback'), ['/', 'All products']);
   assert.deepEqual(await back(url, 'catback'), ['/', 'All products']);
+});
+
+test('customers register with a signed certificate, and only the owner can open their papers', async () => {
+  cookie = (await login(PASSWORD)).headers.get('set-cookie').split(';')[0];
+  const visitor = { cookie: '', 'x-forwarded-for': '10.0.1.1' }, picture = PNG.toString('base64');
+  const good = { first: 'Ann', last: '李', title: 'Owner', phone: '(713) 555-0100', email: '', restaurant: '金碗 Golden Wok', company: 'Wok (Texas) \\ LLC', street: '123 Main St', city: 'Houston', state: 'TX', zip: '77001', permit: '1-23456-7890-1', items: 'Cups and lids', business: 'Restaurant', ownerId: picture, permitPic: picture, signature: [[[50, 50], [300, 120], [500, 40]]] };
+  const send = (change, headers = {}) => call('POST', '/api/register', { ...good, ...change }, { ...visitor, ...headers });
+  for (const [change, field] of [[{ company: '' }, 'company'], [{ company: '金碗公司' }, 'company'], [{ permit: '1234567890' }, 'permit'], [{ zip: '7700' }, 'zip'], [{ email: 'ann' }, 'email'], [{ phone: '555-0100' }, 'phone'], [{ state: 'ZZ' }, 'state'], [{ ownerId: '' }, 'ownerId'], [{ permitPic: 'aGVsbG8=' }, 'permitPic'], [{ signature: [] }, 'signature'], [{ signature: [[[1, 1], [3, 3]]] }, 'signature'], [{ signature: 'x' }, 'signature']]) {
+    const r = await send(change);
+    assert.deepEqual([r.status, (await r.json()).field], [400, field], JSON.stringify(change).slice(0, 60));
+  }
+  assert.deepEqual(readdirSync(join(dir, 'registrations')), [], 'nothing is kept from a form that was not finished');
+  const done = await send({}), pdf = Buffer.from(await done.arrayBuffer()).toString('latin1');
+  assert.deepEqual([done.status, done.headers.get('content-type')], [201, 'application/pdf']);
+  assert.ok(pdf.startsWith('%PDF-') && pdf.includes('(Wok \\(Texas\\) \\\\ LLC) Tj') && pdf.includes('(Houston, TX 77001) Tj') && / l S\n/.test(pdf));
+  const at = Number(/startxref\n(\d+)\n%%EOF\n$/.exec(pdf)[1]), [, number, place] = /^xref\n0 1\n0{10} 65535 f \n(\d+) 1\n(\d{10})/.exec(pdf.slice(at));
+  assert.ok(pdf.slice(Number(place)).startsWith(number + ' 0 obj'), 'the PDF points at the added text');
+
+  assert.equal((await pageData('/')).registered, 1);
+  assert.ok(!(await (await fetch(base + '/')).text()).includes('Golden Wok'));
+  assert.equal((await call('GET', '/api/registrations', undefined, visitor)).status, 401);
+  const [r] = (await (await call('GET', '/api/registrations')).json()).registrations;
+  assert.deepEqual([r.restaurant, r.last, r.permit], ['金碗 Golden Wok', '李', '12345678901']);
+  assert.equal((await pageData('/')).registered, 0, 'no longer new once the owner has looked');
+  for (const name of [r.ownerId, r.permitPic, r.certificate]) {
+    const mine = await fetch(base + '/registrations/' + name, { headers: { cookie } });
+    assert.deepEqual([mine.status, mine.headers.get('cache-control')], [200, 'private, no-store']);
+    for (const path of ['/registrations/', '/images/', '/requests/']) assert.equal((await fetch(base + path + name)).status, 404, 'visitors cannot open it');
+  }
+  assert.equal((await call('DELETE', '/api/registrations/' + r.id, undefined, visitor)).status, 401);
+  assert.deepEqual((await (await call('DELETE', '/api/registrations/' + r.id)).json()).registrations, []);
+  assert.deepEqual(readdirSync(join(dir, 'registrations')), [], 'the papers go too');
+  for (const path of ['/register', '/zh/register']) assert.ok((await (await fetch(base + path)).text()).includes('id="signature"'));
+});
+
+test('the certificate fits long answers and reads the store address', () => {
+  assert.deepEqual(sellerOf({ name: 'S', address: '1 Oak St, Houston, TX 77001' }), { name: 'S', street: '1 Oak St', city: 'Houston, TX 77001' });
+  assert.deepEqual(sellerOf({ name: 'S', address: '1 Oak St\nSuite 2\nHouston, TX 77001' }), { name: 'S', street: '1 Oak St, Suite 2', city: 'Houston, TX 77001' });
+  assert.deepEqual(sellerOf({ name: 'S', address: '' }), { name: 'S', street: '', city: '' });
+  const v = clean({ items: 'word '.repeat(80), company: 'W'.repeat(100), business: 'x'.repeat(220) }), placed = layout(v, sellerOf({}), '12/31/2026');
+  assert.equal(placed.filter(p => p.x === 48 && p.y < 400).map(p => p.text).join(' '), v.items, 'no words are lost');
+  assert.equal(placed.filter(p => p.y === 687.5).length, 1);
 });

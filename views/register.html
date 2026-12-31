@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<title>{{t.regTitle}} | {{store}}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="canonical" href="{{url}}">
+<link rel="alternate" hreflang="en" href="{{enurl}}"><link rel="alternate" hreflang="zh-Hans" href="{{zhurl}}">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/register.js"></script>
+</head>
+<body class="register">
+<header><div class="wrap">
+  <a class="logo" href="{{base}}/"><svg viewBox="0 0 30 38" aria-hidden="true"><path d="M17 0h4l-2 10h-4z" fill="#24150f"/><path d="M17 0h4l-2 10h-4z" fill="#e8336d"/><rect x="1" y="8" width="28" height="5" rx="2" fill="#f26a1b"/><path d="M3 14h24l-3 22a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z" fill="#f26a1b"/><g fill="#24150f"><circle cx="10" cy="33" r="2.4"/><circle cx="16" cy="34" r="2.4"/><circle cx="21" cy="32" r="2.4"/><circle cx="13" cy="28.500" r="2.400"/><circle cx="19" cy="27" r="2.400"/></g></svg><span>{{store}}</span></a>
+  <a class="flag" href="{{otherurl}}" hreflang="{{otherlang}}" lang="{{otherlang}}" title="{{t.switchTo}}" aria-label="{{t.switchTo}}">{{flag}}<span>{{t.switchLabel}}</span></a>
+</div></header>
+<main>
+<form id="reg" class="sheetform" novalidate>
+  <h1>{{t.regTitle}}</h1><p class="sub">{{t.regLead}}</p>
+  <div class="row">
+    <div><label for="first">{{t.firstName}}</label><input class="field" id="first" maxlength="60" autocomplete="given-name" placeholder="John"></div>
+    <div><label for="last">{{t.lastName}}</label><input class="field" id="last" maxlength="60" autocomplete="family-name" placeholder="Doe"></div>
+  </div>
+  <div class="row">
+    <div><label for="title">{{t.jobTitle}}</label><input class="field" id="title" maxlength="40" autocomplete="organization-title" placeholder="Owner"></div>
+    <div><label for="phone">{{t.mainPhone}}</label><input class="field" id="phone" type="tel" maxlength="30" autocomplete="tel" placeholder="(234) 567-8900"></div>
+  </div>
+  <div><label for="email">{{t.emailOptional}}</label><input class="field" id="email" type="email" maxlength="120" autocomplete="email" placeholder="john.doe@example.com"></div>
+  <div><label for="restaurant">{{t.restaurantName}}</label><input class="field" id="restaurant" maxlength="100" autocomplete="off" placeholder="Golden Wok"></div>
+  <div><label for="company">{{t.companyName}}</label><input class="field" id="company" maxlength="100" autocomplete="organization" placeholder="Golden Wok LLC"></div>
+  <div><label for="street">{{t.streetAddress}}</label><input class="field" id="street" maxlength="120" autocomplete="street-address" placeholder="123 Main St, Suite 100"></div>
+  <div class="row three">
+    <div><label for="city">{{t.city}}</label><input class="field" id="city" maxlength="60" autocomplete="address-level2" placeholder="Houston"></div>
+    <div><label for="state">{{t.state}}</label><select class="field" id="state" autocomplete="address-level1">{{states}}</select></div>
+    <div><label for="zip">{{t.zip}}</label><input class="field" id="zip" maxlength="10" inputmode="numeric" autocomplete="postal-code" placeholder="77001"></div>
+  </div>
+  <div><label for="permit">{{t.taxNumber}}</label><input class="field" id="permit" maxlength="30" inputmode="numeric" autocomplete="off" placeholder="12345678901"></div>
+  <div class="row">
+    <div><label for="ownerId">{{t.ownerIdPicture}}</label><label class="drop"><input type="file" id="ownerId" accept="image/*"><img alt="{{t.selectedImage}}" hidden><span><b>{{t.chooseImage}}</b>{{t.ownerIdHint}}</span></label></div>
+    <div><label for="permitPic">{{t.permitPicture}}</label><label class="drop"><input type="file" id="permitPic" accept="image/*"><img alt="{{t.selectedImage}}" hidden><span><b>{{t.chooseImage}}</b>{{t.permitHint}}</span></label></div>
+  </div>
+  <div><label for="items">{{t.itemsBought}}</label><textarea class="field" id="items" rows="2" maxlength="300">Takeout containers, cups, lids, straws, bags, utensils and food ingredients</textarea></div>
+  <div><label for="business">{{t.businessType}}</label><textarea class="field" id="business" rows="2" maxlength="220">Restaurant selling prepared food and drinks</textarea></div>
+
+  <h2>{{t.certHead}}</h2><p class="sub">{{t.certLead}}</p>
+  <div class="paperbox" tabindex="0" role="group" aria-label="{{t.certHead}}"><svg id="paper" viewBox="0 0 612 792" role="img" aria-label="Texas Sales and Use Tax Resale Certificate, form 01-339"><image href="/certificate.png" width="612" height="792"/></svg></div>
+
+  <div><div class="signhead"><label id="signlabel" for="signature">{{t.signHere}}</label><button type="button" class="linkbtn" id="wipe">{{t.signAgain}}</button></div>
+    <canvas id="signature" tabindex="0" role="img" aria-labelledby="signlabel"></canvas><p class="hint">{{t.signNote}}</p></div>
+  <p class="err" id="regerr" role="alert" hidden></p>
+  <button class="btn" id="regsend">{{t.regSend}}</button>
+  <p class="hint">{{t.regPrivacy}}</p>
+</form>
+<section id="regdone" class="sheetform" hidden><h1 id="donehead" tabindex="-1">{{t.regDone}}</h1><p>{{t.regDoneText}}</p><p class="acts"><a class="btn" id="getpdf" download="resale-certificate.pdf">{{t.getCopy}}</a><a class="btn line" href="{{base}}/">{{t.browse}}</a></p></section>
+</main>
+<script type="application/json" id="data">{{data}}</script>
+</body>
+</html>
