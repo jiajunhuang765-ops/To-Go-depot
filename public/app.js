@@ -1,4 +1,5 @@
 import { categoryPath, find, norm, productPath, words } from './search.js';
+import { cupOf } from './cup.js';
 import { ICONS, icon } from './icons.js';
 import { base64, shrink } from './photo.js';
 import { LANGS, TEXT, UNITS, at, codeOf, descOf, nameOf, say, splitLang } from './text.js';
@@ -6,7 +7,7 @@ import { LANGS, TEXT, UNITS, at, codeOf, descOf, nameOf, say, splitLang } from '
 const $ = id => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
 const PAGE = 60;
-let { lang, admin, store, categories, products, requests, registered } = JSON.parse($('data').textContent);
+let { lang, admin, store, categories, products, requests, registered, designed } = JSON.parse($('data').textContent);
 const t = (key, ...args) => say(lang, key, ...args); // a sentence in the language of this page
 const go = path => at(lang, path);
 let shown = PAGE, route = readRoute();
@@ -93,6 +94,8 @@ function draw() {
   $('reqbar').hidden = !admin || !requests.length || route.order; $('reqtext').textContent = t('requestsWaiting', requests.length);
   document.querySelectorAll('[data-registrations]').forEach(b => { b.hidden = !admin; });
   $('regbar').hidden = !admin || !registered || route.order; $('regtext').textContent = t('newRegistrations', registered);
+  document.querySelectorAll('[data-designs]').forEach(b => { b.hidden = !admin; });
+  $('designbar').hidden = !admin || !designed || route.order; $('designtext').textContent = t('newDesigns', designed);
   $('ask').hidden = route.order;
   $('login').hidden = admin; $('clear').hidden = !$('q').value;
   $('hero').hidden = !home; $('cats').hidden = !home || !(categories.length || admin);
@@ -107,6 +110,7 @@ function draw() {
     const own = categories.filter(c => item.cats.includes(c.id)), up = own.find(c => go(categoryPath(c)) === history.state?.from) || own[0];
     $('itemback').href = go(up ? categoryPath(up) : '/'); $('itemback').textContent = up ? nameOf(up, lang) : t('allProducts');
     drawQty($('vqty'), item);
+    $('design').hidden = !cupOf(item); $('designlink').href = go('/design?cup=' + item.id);
     setPic($('vpic'), item); $('vpic').dataset.note = item.image ? '' : t('noPhoto');
     $('vcode').textContent = codeOf(item, lang); $('vdesc').textContent = descOf(item, lang); $('vunit').textContent = t('soldBy', item.unit); disarm();
     $('vcats').replaceChildren(...categories.filter(c => item.cats.includes(c.id)).map(c => make('a', { href: go(categoryPath(c)), textContent: nameOf(c, lang) })));
@@ -403,6 +407,22 @@ function drawRegistrations(list) {
 }
 document.querySelectorAll('[data-registrations]').forEach(b => { b.onclick = async () => {
   try { drawRegistrations((await api('GET', '/api/registrations')).registrations); registered = 0; draw(); $('registrations').showModal(); $('registrations').scrollTop = 0; }
+  catch (e) { toast(e.message); }
+}; });
+
+// ---------- admin: cups that customers designed
+function drawDesigns(list) {
+  $('nodesign').hidden = list.length > 0;
+  $('designlist').replaceChildren(...list.map(d => {
+    const file = (name, key, save) => make('a', { className: 'btn line', href: '/designs/' + name, target: '_blank', textContent: t(key), ...(save && { download: save }) });
+    const about = [d.product, [d.name, d.business].filter(Boolean).join(', '), d.contact, d.amount, d.notes].filter(Boolean).join('\n');
+    const colors = make('p', { className: 'swatches' }, ...d.inks.map(c => { const dot = make('i'); dot.style.background = c; return make('span', {}, dot, c.toUpperCase()); }));
+    return make('li', {}, make('img', { src: '/designs/' + d.picture, alt: t('cupPicture'), loading: 'lazy' }), make('div', {}, make('h3', { textContent: d.code }), make('p', { textContent: about }), colors, make('p', { className: 'hint', textContent: dayOf(d.at) }),
+      make('div', { className: 'papers' }, file(d.art, 'printFile', `cup-${d.id}-print.png`), file(d.picture, 'cupPictureFile'), deleter(async () => { drawDesigns((await api('DELETE', '/api/designs/' + d.id)).designs); toast(t('designDeleted')); }))));
+  }));
+}
+document.querySelectorAll('[data-designs]').forEach(b => { b.onclick = async () => {
+  try { drawDesigns((await api('GET', '/api/designs')).designs); designed = 0; draw(); $('designs').showModal(); $('designs').scrollTop = 0; }
   catch (e) { toast(e.message); }
 }; });
 

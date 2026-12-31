@@ -8,9 +8,12 @@ import { norm } from './public/search.js';
 import { UNITS } from './public/text.js';
 import { clean, cleanSignature, isSigned, problems, sellerOf } from './public/certificate.js';
 import { certificatePdf } from './certificate-pdf.js';
+import { ART, MAX_INKS, cupOf } from './public/cup.js';
+import { artPng } from './art-png.js';
 
 const MAX_REQUESTS = 200; // so that requests can never fill the disk
 const MAX_PAPERS = 400e6; // bytes of registration papers
+const MAX_DESIGNS = 150e6; // bytes of cup designs
 export const PAPER_NAME = /^[a-f0-9]{24}\.(jpg|png|webp|gif|pdf)$/;
 export const IMAGE_NAME = /^[a-f0-9]{24}\.(jpg|png|webp|gif)$/;
 
@@ -28,8 +31,8 @@ function imageType(b) {
 }
 
 export function openCatalog(dataDir) {
-  const imageDir = join(dataDir, 'images'), requestDir = join(dataDir, 'requests'), paperDir = join(dataDir, 'registrations'); // customers' pictures stay apart: only the owner sees them
-  for (const folder of [imageDir, requestDir, paperDir]) mkdirSync(folder, { recursive: true });
+  const imageDir = join(dataDir, 'images'), requestDir = join(dataDir, 'requests'), paperDir = join(dataDir, 'registrations'), designDir = join(dataDir, 'designs'); // customers' pictures stay apart: only the owner sees them
+  for (const folder of [imageDir, requestDir, paperDir, designDir]) mkdirSync(folder, { recursive: true });
   const db = new DatabaseSync(join(dataDir, 'store.db'));
   db.exec(`CREATE TABLE IF NOT EXISTS products (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -51,6 +54,8 @@ export function openCatalog(dataDir) {
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, description TEXT NOT NULL, contact TEXT NOT NULL, image TEXT NOT NULL, created_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS registrations (
     id INTEGER PRIMARY KEY AUTOINCREMENT, details TEXT NOT NULL, owner_id TEXT NOT NULL, permit TEXT NOT NULL, certificate TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS designs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, details TEXT NOT NULL, art TEXT NOT NULL, picture TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
   // Columns added after the first version, for stores that already have products.
   for (const [table, column] of [['products', 'description_zh'], ['products', 'unit'], ['products', 'stock'], ['categories', 'name_zh']]) {
@@ -83,6 +88,11 @@ export function openCatalog(dataDir) {
     delPapers: db.prepare('DELETE FROM registrations WHERE id = ? RETURNING owner_id, permit, certificate'),
     unread: db.prepare('SELECT count(*) AS n FROM registrations WHERE seen = 0'),
     read: db.prepare('UPDATE registrations SET seen = 1'),
+    designs: db.prepare('SELECT id, details, art, picture, created_at AS at FROM designs ORDER BY id DESC'),
+    addDesign: db.prepare('INSERT INTO designs (details, art, picture, created_at) VALUES (?, ?, ?, ?)'),
+    delDesign: db.prepare('DELETE FROM designs WHERE id = ? RETURNING art, picture'),
+    newDesigns: db.prepare('SELECT count(*) AS n FROM designs WHERE seen = 0'),
+    seenDesigns: db.prepare('UPDATE designs SET seen = 1'),
     unlink: db.prepare('DELETE FROM product_categories WHERE product_id = ?'),
   };
   const together = work => { // all of it is saved, or none of it
@@ -201,6 +211,33 @@ export function openCatalog(dataDir) {
       const old = sql.delRequest.get(id);
       if (old && IMAGE_NAME.test(old.image)) rmSync(join(requestDir, old.image), { force: true });
       return !!old;
+    },
+    // ---- cups that customers designed: the picture they saw, and a print file made here from at most three colors
+    designDir,
+    designs: () => sql.designs.all().map(({ details, ...d }) => ({ ...JSON.parse(details), ...d })),
+    newDesigns: () => sql.newDesigns.get().n,
+    seenDesigns: () => { sql.seenDesigns.run(); },
+    addDesign(input) {
+      const product = Number.isSafeInteger(input?.cup) && sql.one.get(input.cup), cup = cupOf(product);
+      if (!cup) throw new Invalid('cup', 'badRequest');
+      const text = (key, max) => String(input[key] ?? '').trim().slice(0, max);
+      const v = { name: text('name', 80), contact: text('contact', 120), business: text('business', 100), amount: text('amount', 60), notes: text('notes', 600) };
+      for (const key of ['name', 'contact']) if (!v[key]) throw new Invalid(key, 'needThis');
+      const inks = Array.isArray(input.inks) ? input.inks : [];
+      if (inks.length > MAX_INKS) throw new Invalid('inks', 'threeInks');
+      if (!inks.length) throw new Invalid('art', 'needDesign');
+      const art = Buffer.from(String(input.art ?? ''), 'base64'), picture = Buffer.from(String(input.picture ?? ''), 'base64');
+      if (inks.some(c => !/^#[0-9a-f]{6}$/i.test(c)) || input.height !== cup.height || art.length !== ART / 4 * cup.height || imageType(picture) !== 'png') throw new Invalid('art', 'badRequest');
+      let drawn = false;
+      for (const byte of art) if (byte) { drawn = true; for (let s = 0; s < 8; s += 2) if ((byte >> s & 3) > inks.length) throw new Invalid('art', 'badRequest'); }
+      if (!drawn) throw new Invalid('art', 'needDesign');
+      if (readdirSync(designDir).reduce((sum, name) => sum + statSync(join(designDir, name)).size, 0) > MAX_DESIGNS) throw new Invalid('', 'designsFull');
+      const names = [artPng(art, ART, cup.height, inks), picture].map(bytes => { const name = randomBytes(12).toString('hex') + '.png'; writeFileSync(join(designDir, name), bytes, { mode: 0o600 }); return name; });
+      sql.addDesign.run(JSON.stringify({ ...v, code: product.code, product: product.desc, inks }), ...names, Date.now());
+    },
+    removeDesign(id) {
+      const old = sql.delDesign.get(id);
+      for (const name of Object.values(old || {})) if (PAPER_NAME.test(name)) rmSync(join(designDir, name), { force: true });
     },
     // ---- customers who registered, with their papers
     paperDir,

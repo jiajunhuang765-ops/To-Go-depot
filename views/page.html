@@ -25,6 +25,8 @@
 
 <p class="reqbar noprint" id="regbar" hidden><span id="regtext"></span> <button class="btn" data-registrations>{{t.viewRequests}}</button></p>
 
+<p class="reqbar noprint" id="designbar" hidden><span id="designtext"></span> <button class="btn" data-designs>{{t.viewRequests}}</button></p>
+
 <nav class="cats" id="cats" aria-labelledby="catsh" {{catshide}}><div class="wrap">
   <h2 id="catsh">{{t.shopByCategory}}</h2>
   <ul id="catlist">{{cats}}</ul>
@@ -58,6 +60,7 @@
     <div class="detail"><div class="pic" id="vpic" data-pic="{{itemkey}}">{{itempic}}</div>
     <div><h1 id="vcode" tabindex="-1">{{itemcode}}</h1><p id="vdesc">{{itemdesc}}</p><p class="soldby" id="vunit">{{itemunit}}</p><p class="tags" id="vcats"></p>
       <div class="qty" id="vqty">{{itemstock}}</div>
+      <p id="design" {{designhide}}><a class="btn" id="designlink" href="{{designurl}}">{{t.designThis}}</a><span>{{t.designThisNote}}</span></p>
       <div class="acts"><button class="btn line" id="copy">{{t.copyCode}}</button><button class="btn" id="chg" hidden>{{t.editProduct}}</button><button class="btn line" id="del" hidden>{{t.del}}</button></div></div></div>
   </article>
   <section id="list" {{listhide}}>
@@ -110,7 +113,7 @@
   <div id="askdone" role="status" hidden><h3 id="donehead" tabindex="-1">{{t.requestSent}}</h3><p>{{t.requestSentText}}</p><button class="btn line" id="askagain">{{t.askAnother}}</button></div>
 </div></section>
 
-<footer><div class="wrap"><strong data-store>{{store}}</strong><div><button data-requests hidden>{{t.productRequests}}</button><button data-details hidden>{{t.storeDetails}}</button><button data-registrations hidden>{{t.registrations}}</button><a href="{{base}}/register" id="register">{{t.register}}</a><a href="{{base}}/admin" id="login">{{t.storeLogin}}</a><form method="post" action="{{base}}/logout" id="logout" hidden><button>{{t.logOut}}</button></form></div></div></footer>
+<footer><div class="wrap"><strong data-store>{{store}}</strong><div><button data-requests hidden>{{t.productRequests}}</button><button data-details hidden>{{t.storeDetails}}</button><button data-designs hidden>{{t.cupDesigns}}</button><button data-registrations hidden>{{t.registrations}}</button><a href="{{base}}/register" id="register">{{t.register}}</a><a href="{{base}}/admin" id="login">{{t.storeLogin}}</a><form method="post" action="{{base}}/logout" id="logout" hidden><button>{{t.logOut}}</button></form></div></div></footer>
 
 <dialog id="edit" aria-labelledby="etitle"><form id="form" novalidate>
   <div class="top"><h2 id="etitle">{{t.addProduct}}</h2><button type="button" class="x" data-close aria-label="{{t.close}}">×</button></div>
@@ -159,6 +162,10 @@
 <dialog id="registrations" aria-labelledby="gtitle">
   <div class="top"><h2 id="gtitle">{{t.registrations}}</h2><button type="button" class="x" data-close aria-label="{{t.close}}">×</button></div>
   <p class="lead err" id="noaddress" hidden>{{t.addressMissing}}</p><p class="lead" id="noreg" hidden>{{t.noRegistrations}}</p><ul id="regs"></ul>
+</dialog>
+<dialog id="designs" aria-labelledby="cdtitle">
+  <div class="top"><h2 id="cdtitle">{{t.cupDesigns}}</h2><button type="button" class="x" data-close aria-label="{{t.close}}">×</button></div>
+  <p class="lead" id="nodesign" hidden>{{t.noDesigns}}</p><ul id="designlist"></ul>
 </dialog>
 <div id="toast" role="status" hidden></div>
 <script type="application/json" id="data">{{data}}</script>

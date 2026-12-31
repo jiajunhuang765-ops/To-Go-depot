@@ -47,6 +47,12 @@ A form at the bottom of the site lets customers ask for a product, with a name, 
 
 Log in and open **Registrations** at the bottom of the site to read them. Only you can open the papers. They are kept in `DATA_DIR/registrations`, never in this repository. Your store's name and address on the certificate come from **Store details**, so fill those in first. The blank form is `seed/certificate.pdf`; `public/certificate.js` says where each answer goes.
 
+## Cup designs
+
+The 90, 95 and 98 mm milk tea cups (codes such as PP90-16 or PET98-24) have a **Design this cup** button. Customers add a logo or text, place it on the cup and send it. A design can have at most 3 colors: pictures with more are brought down to 3, and the server makes the print file from a palette that cannot hold a fourth.
+
+Log in and open **Cup designs** at the bottom of the site for the picture, the color codes and the print file: a transparent PNG, 2400 pixels wide, that goes once around the cup. `public/cup.js` holds the rules, with approximate cup shapes. Files are kept in `DATA_DIR/designs`.
+
 ## Printed lists
 
 Log in and choose **Store details** at the bottom of the page to set the name, address, phone and email printed at the top. A customer's list stays in their own browser: it is not sent to you, so they print it or save it as a PDF and pass it on.

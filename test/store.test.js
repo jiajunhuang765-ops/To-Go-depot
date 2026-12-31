@@ -8,6 +8,7 @@ import { createStore } from '../server.js';
 import { openCatalog } from '../catalog.js';
 import { ICONS, STARTERS } from '../public/icons.js';
 import { clean, layout, sellerOf } from '../public/certificate.js';
+import { ART, cupOf, fit, pack, reduce } from '../public/cup.js';
 import { find } from '../public/search.js';
 import { TEXT, UNITS, codeOf } from '../public/text.js';
 
@@ -411,4 +412,51 @@ test('the certificate fits long answers and reads the store address', () => {
   const v = clean({ items: 'word '.repeat(80), company: 'W'.repeat(100), business: 'x'.repeat(220) }), placed = layout(v, sellerOf({}), '12/31/2026');
   assert.equal(placed.filter(p => p.x === 48 && p.y < 400).map(p => p.text).join(' '), v.items, 'no words are lost');
   assert.equal(placed.filter(p => p.y === 687.5).length, 1);
+});
+
+test('a picture is brought down to three flat colors', () => {
+  const draw = (w, h, color) => { const px = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < w * h; i++) px.set([...color(i % w, i / w | 0), 255].slice(0, 4), i * 4); return px; };
+  const stripes = draw(120, 60, (x, y) => y < 6 || y > 53 ? [255, 255, 255] : [[200, 20, 30], [20, 40, 160], [10, 120, 40], [240, 200, 20], [90, 10, 90], [0, 0, 0]][x / 20 | 0]);
+  for (const mode of ['all', 'edge', 'keep']) { const r = reduce(stripes, 120, 60, mode); assert.ok(r.inks.length === 3 && Math.max(...r.map) === 3, mode); }
+  // black ring with soft edges on white: one color, and the hole stays open or turns white as asked
+  const ring = draw(100, 100, (x, y) => { const d = Math.abs(Math.hypot(x - 50, y - 50) - 30), v = Math.max(0, Math.min(1, (d - 6) / 3)) * 255; return [v, v, v]; });
+  const all = reduce(ring, 100, 100, 'all'), edge = reduce(ring, 100, 100, 'edge'), mid = 50 * 100 + 50;
+  assert.deepEqual([all.inks.length, all.map[0], all.map[mid]], [1, 0, 0]);
+  assert.deepEqual([edge.inks.length, edge.map[0], edge.map[mid] > 0], [2, 0, true]);
+  assert.equal(reduce(draw(20, 20, () => [255, 255, 255]), 20, 20).inks.length, 0, 'an empty picture has none');
+
+  assert.deepEqual(fit(['#ff0000', '#00ff00'], ['#000000', '#111111', '#222222'], []), { inks: ['#ff0000', '#00ff00', '#222222'], slots: [0, 1] });
+  assert.deepEqual(fit(['#fa0505', '#0000ff', '#00ff00'], ['#ff0000', '#000000', '#ffffff'], [0, 1, 2]).inks, ['#ff0000', '#000000', '#ffffff'], 'a second logo cannot bring a fourth color');
+});
+
+test('customers can design the 90, 95 and 98 mm cups, with three colors at most', async () => {
+  assert.deepEqual(['PP90-16', 'PET98-24', 'pp95-16', 'PP90-Lid', 'PET98 Lid', 'PP105-32Cup', 'Boba 11X210'].map(code => cupOf({ code })?.mm), [90, 98, 95, undefined, undefined, undefined, undefined]);
+  cookie = (await login(PASSWORD)).headers.get('set-cookie').split(';')[0];
+  const add = async code => (await (await call('POST', '/api/products', { code, desc: 'A cup', image: '', cats: [] })).json());
+  await add('PP90-77'); await add('PP105-77');
+  const products = (await pageData('/')).products, cup = products.find(p => p.code === 'PP90-77'), other = products.find(p => p.code === 'PP105-77');
+  const hidden = async p => /<p id="design" hidden>/.test(await (await fetch(`${base}/product/${p.id}/x`, { redirect: 'follow' })).text());
+  assert.deepEqual([await hidden(cup), await hidden(other)], [false, true]);
+  assert.ok((await (await fetch(`${base}/zh/design?cup=${cup.id}`)).text()).includes(`"first":${cup.id}`));
+
+  const h = cupOf(cup).height, map = new Uint8Array(ART * h); map[0] = 1; map[ART * h - 1] = 3;
+  const good = { cup: cup.id, name: 'Ann', contact: '713', business: 'Wok', amount: '5000', notes: '', height: h, inks: ['#ff0000', '#00ff00', '#0000ff'], art: Buffer.from(pack(map, ART, h)).toString('base64'), picture: PNG.toString('base64') };
+  const visitor = { cookie: '', 'x-forwarded-for': '10.0.2.1' }, send = change => call('POST', '/api/designs', { ...good, ...change }, visitor);
+  for (const [change, field] of [[{ inks: [...good.inks, '#123456'] }, 'inks'], [{ inks: good.inks.slice(0, 2) }, 'art'], [{ inks: ['red', '#00ff00', '#0000ff'] }, 'art'], [{ art: Buffer.alloc(ART / 4 * h).toString('base64') }, 'art'], [{ art: 'AAAA' }, 'art'], [{ picture: 'aGk=' }, 'art'], [{ name: ' ' }, 'name'], [{ contact: '' }, 'contact'], [{ cup: other.id }, 'cup'], [{ cup: 'x' }, 'cup']]) {
+    const r = await send(change); assert.deepEqual([r.status, (await r.json()).field], [400, field], JSON.stringify(change).slice(0, 60));
+  }
+  assert.equal((await send({})).status, 201);
+  assert.equal((await pageData('/')).designed, 1);
+  assert.equal((await call('GET', '/api/designs', undefined, visitor)).status, 401);
+  const [d] = (await (await call('GET', '/api/designs')).json()).designs;
+  assert.deepEqual([d.code, d.name, d.inks.length], ['PP90-77', 'Ann', 3]);
+  const file = await fetch(`${base}/designs/${d.art}`, { headers: { cookie } }), png = Buffer.from(await file.arrayBuffer());
+  assert.deepEqual([file.status, png.readUInt32BE(16), png.readUInt32BE(20), png[25]], [200, ART, h, 3], 'a PNG with a palette');
+  for (const name of [d.art, d.picture]) assert.equal((await fetch(`${base}/designs/${name}`)).status, 404, 'visitors cannot open it');
+  assert.deepEqual((await (await call('DELETE', '/api/designs/' + d.id)).json()).designs, []);
+  assert.deepEqual(readdirSync(join(dir, 'designs')), []);
+});
+
+test('every sentence a page asks for exists', () => {
+  for (const page of ['page', 'login', 'register', 'design']) for (const [, key] of readFileSync(new URL(`../views/${page}.html`, import.meta.url), 'utf8').matchAll(/\{\{t\.(\w+)\}\}/g)) assert.equal(typeof TEXT.en[key], 'string', `${page}: ${key}`);
 });

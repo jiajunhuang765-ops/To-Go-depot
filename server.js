@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { IMAGE_NAME, Invalid, PAPER_NAME, openCatalog } from './catalog.js';
 import { STATES } from './public/certificate.js';
+import { cupOf } from './public/cup.js';
 import { icon } from './public/icons.js';
 import { categoryPath, find, productPath } from './public/search.js';
 import { FLAGS, LANGS, TEXT, at, codeOf, descOf, nameOf, say, splitLang } from './public/text.js';
@@ -74,7 +75,8 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
   const page = readFileSync(join(HERE, 'views/page.html'), 'utf8');
   const login = readFileSync(join(HERE, 'views/login.html'), 'utf8');
   const registerPage = readFileSync(join(HERE, 'views/register.html'), 'utf8');
-  const files = new Map(['app.js', 'register.js', 'photo.js', 'certificate.js', 'certificate.png', 'search.js', 'icons.js', 'text.js', 'style.css', 'icon.svg', 'outfit.woff2', 'outfit-license.txt'].map(name => {
+  const designPage = readFileSync(join(HERE, 'views/design.html'), 'utf8');
+  const files = new Map(['app.js', 'cup.js', 'design.js', 'register.js', 'photo.js', 'certificate.js', 'certificate.png', 'search.js', 'icons.js', 'text.js', 'style.css', 'icon.svg', 'outfit.woff2', 'outfit-license.txt'].map(name => {
     const body = readFileSync(join(HERE, 'public', name));
     return ['/' + name, { body, zip: /\.(woff2|png)$/.test(name) ? null : gzipSync(body), type: TYPES[extname(name)], etag: `"${createHash('sha256').update(body).digest('hex').slice(0, 20)}"` }];
   }));
@@ -121,7 +123,7 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
     const title = [product ? codeOf(product, lang) : category ? nameOf(category, lang) : order ? t('myList') : q ? t('quoted', q) : '', storeName].filter(Boolean).join(' | ');
     const about = product ? short(descOf(product, lang)) : category ? t('aboutCategory', nameOf(category, lang), storeName) : t('aboutStore', storeName);
     const parent = product && categories.find(c => product.cats.includes(c.id)); // a product leads back to its category
-    const data = { lang, admin, store, categories, products, requests: admin ? catalog.requests() : [], registered: admin ? catalog.newRegistrations() : 0 };
+    const data = { lang, admin, store, categories, products, requests: admin ? catalog.requests() : [], registered: admin ? catalog.newRegistrations() : 0, designed: admin ? catalog.newDesigns() : 0 };
     html(req, res, missing ? 404 : 200, fill(page, lang, {
       ...common(lang, q ? '/?q=' + encodeURIComponent(q) : path),
       title: esc(title), about: esc(about), q: esc(q), url: esc(origin(req) + at(lang, path)), enurl: esc(origin(req) + path), zhurl: esc(origin(req) + at('zh', path)),
@@ -135,6 +137,7 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
       notehide: hits.length ? 'hidden' : '',
       notehead: esc(missing ? t('goneHead') : q && products.length ? t('noMatch', q) : category && products.length ? t('emptyCategory') : t('noProducts')),
       notetext: esc(missing ? t('goneText') : q && products.length ? t('noMatchText') : t('checkBack')),
+      designhide: cupOf(product) ? '' : 'hidden', designurl: product ? esc(at(lang, '/design?cup=' + product.id)) : '',
       itempic: product ? pic(product, lang, categories) : '', itemkey: product ? esc(product.image || iconOf(product, categories)) : '', itemcode: product ? esc(codeOf(product, lang)) : '', itemdesc: product ? esc(descOf(product, lang)) : '', itemunit: product ? esc(t('soldBy', product.unit)) : '', itemstock: stockNote(product, lang),
       data: JSON.stringify(data).replace(/</g, '\\u003c'),
     }));
@@ -147,16 +150,26 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
     data: JSON.stringify({ lang, seller: { name: details().name, address: details().address }, date: today() }).replace(/</g, '\\u003c'),
   }));
 
+  function showDesign(req, res, lang, wanted) {
+    const cups = catalog.all().filter(cupOf).sort((a, b) => cupOf(a).mm - cupOf(b).mm || cupOf(a).oz - cupOf(b).oz || a.id - b.id).map(({ id, code, desc, descZh }) => ({ id, code, desc, descZh }));
+    if (!cups.length) return go(res, at(lang, '/'));
+    const first = (cups.find(p => p.id === wanted) || cups[0]).id;
+    html(req, res, 200, fill(designPage, lang, {
+      ...common(lang, '/design?cup=' + first), enurl: esc(origin(req) + '/design'), zhurl: esc(origin(req) + '/zh/design'), url: esc(origin(req) + at(lang, '/design')),
+      data: JSON.stringify({ lang, cups, first }).replace(/</g, '\\u003c'),
+    }));
+  }
+
   async function api(req, res, lang, path) {
     const problem = (status, key) => json(req, res, status, { error: say(lang, key) });
     // A custom header can't be sent from another website without permission, which blocks forged requests.
     if (req.headers['x-store'] !== '1') return problem(403, 'notAllowed');
-    if ((path === '/api/requests' || path === '/api/register') && req.method === 'POST') { // all that a visitor can send
+    if (['/api/requests', '/api/register', '/api/designs'].includes(path) && req.method === 'POST') { // all that a visitor can send
       const count = tooOften(req), joining = path === '/api/register';
       if (!count) return problem(429, 'tooManyRequests');
       let input;
-      try { input = JSON.parse(await readBody(req, joining ? 9e6 : 3e6)); } catch (e) { if (e.status) throw e; return problem(400, 'badRequest'); }
-      const pdf = joining ? catalog.register(input, details(), today()) : catalog.addRequest(input);
+      try { input = JSON.parse(await readBody(req, joining ? 9e6 : path === '/api/designs' ? 6e6 : 3e6)); } catch (e) { if (e.status) throw e; return problem(400, 'badRequest'); }
+      const pdf = joining ? catalog.register(input, details(), today()) : path === '/api/designs' ? catalog.addDesign(input) : catalog.addRequest(input);
       count();
       return joining ? send(req, res, 201, 'application/pdf', pdf, { 'Cache-Control': 'private, no-store' }) : json(req, res, 201, {});
     }
@@ -165,6 +178,12 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
       catalog.seenRegistrations();
       return json(req, res, 200, { registrations: catalog.registrations() }, { 'Cache-Control': 'private, no-store' });
     }
+    if (path === '/api/designs' && req.method === 'GET') {
+      catalog.seenDesigns();
+      return json(req, res, 200, { designs: catalog.designs() }, { 'Cache-Control': 'private, no-store' });
+    }
+    const design = Number(/^\/api\/designs\/(\d{1,15})$/.exec(path)?.[1] || 0);
+    if (design && req.method === 'DELETE') { catalog.removeDesign(design); return json(req, res, 200, { designs: catalog.designs() }, { 'Cache-Control': 'private, no-store' }); }
     const joined = Number(/^\/api\/registrations\/(\d{1,15})$/.exec(path)?.[1] || 0);
     if (joined && req.method === 'DELETE') { catalog.removeRegistration(joined); return json(req, res, 200, { registrations: catalog.registrations() }, { 'Cache-Control': 'private, no-store' }); }
     const asking = Number(/^\/api\/requests\/(\d{1,15})$/.exec(path)?.[1] || 0);
@@ -210,6 +229,7 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
     if (url.pathname === '/' && !url.search && /(?:^|;\s*)lang=zh(?:;|$)/.test(req.headers.cookie || '')) return go(res, '/zh/');
     if (path === '/') return showPage(req, res, lang, { q: (url.searchParams.get('q') || '').trim().slice(0, 200) });
     if (path === '/register') return showRegister(req, res, lang);
+    if (path === '/design') return showDesign(req, res, lang, Number(url.searchParams.get('cup')));
     if (path === '/list') return showPage(req, res, lang, { order: true });
     const item = /^\/product\/(\d{1,15})(?:\/|$)/.exec(path);
     if (item) {
@@ -239,12 +259,12 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
       if (req.method === 'HEAD') return res.end();
       return createReadStream(join(catalog.requestDir, wanted)).on('error', () => res.destroy()).pipe(res);
     }
-    const paper = path.startsWith('/registrations/') && path.slice(15);
-    if (paper && PAPER_NAME.test(paper) && isAdmin(req) && existsSync(join(catalog.paperDir, paper))) {
+    const [, folder, paper] = /^\/(registrations|designs)\/([^/]+)$/.exec(path) || [], papers = folder === 'designs' ? catalog.designDir : catalog.paperDir;
+    if (paper && PAPER_NAME.test(paper) && isAdmin(req) && existsSync(join(papers, paper))) {
       const pdf = paper.endsWith('.pdf');
       res.writeHead(200, { ...(pdf ? { 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline; filename="resale-certificate.pdf"' } : HEADERS), 'Content-Type': TYPES[extname(paper)], 'Cache-Control': 'private, no-store' });
       if (req.method === 'HEAD') return res.end();
-      return createReadStream(join(catalog.paperDir, paper)).on('error', () => res.destroy()).pipe(res);
+      return createReadStream(join(papers, paper)).on('error', () => res.destroy()).pipe(res);
     }
     const file = files.get(path);
     if (file) {
@@ -255,7 +275,7 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
       return res.end(req.method === 'HEAD' ? undefined : zip ? file.zip : file.body);
     }
     if (path === '/robots.txt') return send(req, res, 200, 'text/plain; charset=utf-8', `User-agent: *\nDisallow: /admin\nDisallow: /zh/admin\nSitemap: ${origin(req)}/sitemap.xml\n`);
-    if (path === '/sitemap.xml') return send(req, res, 200, 'application/xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/register', ...catalog.categories().map(categoryPath), ...catalog.all().map(productPath)].flatMap(u => [u, at('zh', u)]).map(u => `<url><loc>${esc(origin(req) + u)}</loc></url>`).join('')}</urlset>`);
+    if (path === '/sitemap.xml') return send(req, res, 200, 'application/xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/register', '/design', ...catalog.categories().map(categoryPath), ...catalog.all().map(productPath)].flatMap(u => [u, at('zh', u)]).map(u => `<url><loc>${esc(origin(req) + u)}</loc></url>`).join('')}</urlset>`);
     send(req, res, 404, 'text/plain; charset=utf-8', say(lang, 'pageNotFound'));
   }
 

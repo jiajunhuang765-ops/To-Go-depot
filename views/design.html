@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<title>{{t.designTitle}} | {{store}}</title>
+<meta name="description" content="{{t.designLead}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="canonical" href="{{url}}">
+<link rel="alternate" hreflang="en" href="{{enurl}}"><link rel="alternate" hreflang="zh-Hans" href="{{zhurl}}">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/design.js"></script>
+</head>
+<body class="register design">
+<header><div class="wrap">
+  <a class="logo" href="{{base}}/"><svg viewBox="0 0 30 38" aria-hidden="true"><path d="M17 0h4l-2 10h-4z" fill="#24150f"/><path d="M17 0h4l-2 10h-4z" fill="#e8336d"/><rect x="1" y="8" width="28" height="5" rx="2" fill="#f26a1b"/><path d="M3 14h24l-3 22a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z" fill="#f26a1b"/><g fill="#24150f"><circle cx="10" cy="33" r="2.4"/><circle cx="16" cy="34" r="2.4"/><circle cx="21" cy="32" r="2.4"/><circle cx="13" cy="28.500" r="2.400"/><circle cx="19" cy="27" r="2.400"/></g></svg><span>{{store}}</span></a>
+  <a class="flag" id="lang" href="{{otherurl}}" hreflang="{{otherlang}}" lang="{{otherlang}}" title="{{t.switchTo}}" aria-label="{{t.switchTo}}">{{flag}}<span>{{t.switchLabel}}</span></a>
+</div></header>
+<main>
+<div class="wrap">
+<a class="back" id="cupback" href="{{base}}/">{{t.allProducts}}</a>
+<div class="studio" id="studio">
+  <div class="stage">
+    <canvas id="cup" tabindex="0" role="img" aria-label="{{t.cupPicture}}" aria-describedby="cuphelp"></canvas>
+    <label for="turn">{{t.turnCup}}</label><input type="range" id="turn" min="-180" max="180" value="0">
+    <p class="hint" id="cuphelp">{{t.cupHelp}}</p>
+  </div>
+  <form id="designform" class="desk" novalidate>
+    <h1>{{t.designTitle}}</h1><p class="sub">{{t.designLead}}</p>
+    <div class="row"><div><label for="cupsize">{{t.cupLabel}}</label><select class="field" id="cupsize"></select></div>
+      <div><label for="drink">{{t.showWith}}</label><select class="field" id="drink"><option value="tea">{{t.milkTea}}</option><option value="matcha">{{t.matcha}}</option><option value="taro">{{t.taro}}</option><option value="">{{t.emptyCup}}</option></select></div></div>
+
+    <div class="adders"><label class="btn"><input type="file" id="logo" accept="image/*">{{t.addLogo}}</label><button type="button" class="btn line" id="addtext">{{t.addText}}</button></div>
+    <p class="err" id="edesign" role="alert" hidden></p>
+
+    <div id="parts" role="group" aria-label="{{t.onYourCup}}"></div>
+    <fieldset class="panel" id="part" hidden><legend class="sr" id="partname"></legend>
+      <div id="textparts"><label for="words">{{t.yourText}}</label><input class="field" id="words" maxlength="40" autocomplete="off">
+        <label for="font">{{t.font}}</label><select class="field" id="font"><option value="modern">{{t.fontModern}}</option><option value="classic">{{t.fontClassic}}</option><option value="script">{{t.fontScript}}</option></select></div>
+      <div id="logoparts"><label for="ground">{{t.background}}</label><select class="field" id="ground"><option value="all">{{t.groundAll}}</option><option value="edge">{{t.groundEdge}}</option><option value="keep">{{t.groundKeep}}</option></select></div>
+      <div class="row"><div><label for="size">{{t.size}}</label><input type="range" id="size" min="4" max="60" step="0.5"></div><div><label for="tilt">{{t.tilt}}</label><input type="range" id="tilt" min="-180" max="180"></div></div>
+      <div class="papers"><button type="button" class="btn line" id="center">{{t.center}}</button><button type="button" class="btn line" id="swap">{{t.swapColors}}</button><button type="button" class="btn line" id="remove">{{t.takeOff}}</button></div>
+    </fieldset>
+
+    <fieldset class="inks"><legend class="lab">{{t.printColors}} <span id="inkcount" role="status"></span></legend><div id="inks"></div><p class="hint">{{t.inkHelp}}</p></fieldset>
+    <label class="tick"><input type="checkbox" id="both"> {{t.bothSides}}</label>
+
+    <h2>{{t.sendDesign}}</h2>
+    <div class="row"><div><label for="name">{{t.yourName}}</label><input class="field" id="name" maxlength="80" autocomplete="name"></div>
+      <div><label for="contact">{{t.phoneOrEmail}}</label><input class="field" id="contact" maxlength="120" autocomplete="tel"></div></div>
+    <div class="row"><div><label for="business">{{t.businessOptional}}</label><input class="field" id="business" maxlength="100" autocomplete="organization"></div>
+      <div><label for="amount">{{t.howMany}}</label><input class="field" id="amount" maxlength="60" autocomplete="off"></div></div>
+    <div><label for="notes">{{t.designNotes}}</label><textarea class="field" id="notes" rows="2" maxlength="600"></textarea></div>
+    <p class="err" id="esend" role="alert" hidden></p>
+    <button class="btn" id="senddesign">{{t.sendToStore}}</button>
+    <p class="hint">{{t.designNote}}</p>
+  </form>
+</div>
+<section id="designdone" class="sheetform" hidden><h1 id="donehead" tabindex="-1">{{t.designDone}}</h1><p>{{t.designDoneText}}</p><img id="donepic" alt="{{t.cupPicture}}"><p class="acts"><a class="btn" id="getpic" download="my-cup.png">{{t.savePicture}}</a><button type="button" class="btn line" id="change">{{t.keepDesigning}}</button><a class="btn line" href="{{base}}/">{{t.browse}}</a></p></section>
+</div>
+</main>
+<script type="application/json" id="data">{{data}}</script>
+</body>
+</html>
