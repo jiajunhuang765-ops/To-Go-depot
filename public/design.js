@@ -11,7 +11,16 @@ const { lang, cups, first } = JSON.parse($('data').textContent), t = (key, ...ar
 let inks = ['#24150f', '#e8336d', '#ffffff'], things = [], chosen = null, turn = 0, count = 0, touched = false, sending = false;
 let product = cups.find(p => p.id === first) || cups[0], cup = cupOf(product);
 const usedInks = () => [0, 1, 2].filter(k => things.some(a => a.slots.includes(k)));
-const FONTS = { modern: '800 200px Outfit, "PingFang SC", "Microsoft YaHei", sans-serif', classic: '700 200px Georgia, "Songti SC", SimSun, serif', script: '400 200px "Brush Script MT", "Segoe Script", "Snell Roundhand", "Kaiti SC", KaiTi, cursive' };
+const FONTS = { // the first four have their own Chinese letters; the others share them
+  bubbly: '"Baloo 2", "ZCOOL KuaiLe"', brush: 'Pacifico, "Ma Shan Zheng"', modern: 'Outfit, "ZCOOL QingKe HuangYou"', elegant: '"Playfair Display", "ZCOOL XiaoWei"',
+  chunky: '"Titan One", "ZCOOL KuaiLe"', hand: 'Caveat, "Ma Shan Zheng"', retro: 'Righteous, "ZCOOL QingKe HuangYou"', tall: '"Bebas Neue", "ZCOOL QingKe HuangYou"', vintage: 'Shrikhand, "Ma Shan Zheng"',
+};
+const fontOf = a => `800 200px ${FONTS[a.font]}, "PingFang SC", "Microsoft YaHei", sans-serif`;
+const lettersFor = a => document.fonts.load(fontOf(a), a.text || ' ').catch(() => {}); // fetches the letters a text needs
+function setText(a) { // shown at once, and again when its letters have arrived
+  paintThing(a); draw();
+  return lettersFor(a).then(() => { paintThing(a); if (a === chosen) $('size').value = a.size * 100; draw(); });
+}
 
 function paintThing(a) { // its picture, already in the design's colors
   const c = a.pic = document.createElement('canvas'), x = c.getContext('2d');
@@ -21,9 +30,10 @@ function paintThing(a) { // its picture, already in the design's colors
     for (let i = 0; i < px.length; i++) px[i] = colors[a.map[i]];
     x.putImageData(out, 0, 0);
   } else {
-    x.font = FONTS[a.font]; const m = x.measureText(a.text || ' '), l = m.actualBoundingBoxLeft, up = m.actualBoundingBoxAscent;
+    x.font = fontOf(a); const m = x.measureText(a.text || ' '), l = m.actualBoundingBoxLeft, up = m.actualBoundingBoxAscent;
     c.width = Math.max(1, Math.ceil(l + m.actualBoundingBoxRight) + 8); c.height = Math.max(1, Math.ceil(up + m.actualBoundingBoxDescent) + 8);
-    x.font = FONTS[a.font]; x.fillStyle = inks[a.slots[0]]; x.fillText(a.text, l + 4, up + 4);
+    x.font = fontOf(a); x.fillStyle = inks[a.slots[0]]; x.fillText(a.text, l + 4, up + 4);
+    a.scale ??= a.size / c.width; a.size = Math.min(a.most || .32, a.scale * c.width); // the letters keep their size until the text fills the front of the cup
   }
 }
 const paint32 = color => { const [r, g, b] = rgb(color); return (255 << 24 | b << 16 | g << 8 | r) >>> 0; }; // red, green, blue, solid, in memory order
@@ -34,7 +44,7 @@ function drawFlat(w) {
   c.width = w; c.height = h;
   for (const a of things) {
     if (!a.pic.width) continue;
-    x.imageSmoothingEnabled = a.text !== undefined;
+    x.imageSmoothingEnabled = a.text !== undefined || w < ART; x.imageSmoothingQuality = 'high'; // logos stay sharp in the print file
     for (const side of $('both').checked ? [0, .5] : [0]) for (const lap of [-1, 0, 1]) {
       x.setTransform(1, 0, 0, 1, (a.u + side + lap) * w, a.v * h); x.rotate(a.tilt * Math.PI / 180);
       const wide = a.size * w, high = wide * a.pic.height / a.pic.width; x.drawImage(a.pic, -wide / 2, -high / 2, wide, high);
@@ -89,7 +99,14 @@ function drawCup() {
   if (!things.length) { art.strokeStyle = art.fillStyle = '#24150f'; art.lineWidth = 3; art.setLineDash([12, 9]); art.strokeRect(w * .39, h * .32, w * .22, h * .3); art.font = '600 36px Outfit, "PingFang SC", "Microsoft YaHei", sans-serif'; art.textAlign = 'center'; art.textBaseline = 'middle'; art.fillText(t('logoHere'), w / 2, h * .47, w * .2); }
   const from = new Uint32Array(art.getImageData(0, 0, w, h).data.buffer), sheet = document.createElement('canvas'); sheet.width = view.width; sheet.height = view.height;
   const s = sheet.getContext('2d'), out = s.createImageData(sheet.width, sheet.height), to = new Uint32Array(out.data.buffer), front = .5 + turn / 360;
-  for (let i = 0; i < spots.length; i += 3) { let u = spots[i + 1] + front; u -= Math.floor(u); to[spots[i]] = from[(spots[i + 2] * h | 0) * w + (u * w | 0)]; }
+  for (let i = 0; i < spots.length; i += 3) { // blend the four nearest points, for smooth edges
+    let u = spots[i + 1] + front; u = (u - Math.floor(u)) * w; const v = spots[i + 2] * h, x0 = u | 0, y0 = v | 0, x1 = x0 + 1 < w ? x0 + 1 : 0, y1 = y0 + 1 < h ? y0 + 1 : y0;
+    const a = from[y0 * w + x0], b = from[y0 * w + x1], c = from[y1 * w + x0], d = from[y1 * w + x1];
+    if (a === b && a === c && a === d) { to[spots[i]] = a; continue; }
+    const fx = u - x0, fy = v - y0, wa = (1 - fx) * (1 - fy) * (a >>> 24), wb = fx * (1 - fy) * (b >>> 24), wc = (1 - fx) * fy * (c >>> 24), wd = fx * fy * (d >>> 24), sum = wa + wb + wc + wd;
+    const mix = s => ((a >> s & 255) * wa + (b >> s & 255) * wb + (c >> s & 255) * wc + (d >> s & 255) * wd) / sum | 0;
+    to[spots[i]] = sum ? (Math.round(sum) << 24 | mix(16) << 16 | mix(8) << 8 | mix(0)) >>> 0 : 0;
+  }
   s.putImageData(out, 0, 0); x.drawImage(sheet, 0, 0, WIDE, HIGH);
 
   x.fillStyle = shade; body(0); x.ellipse(MID, top, R, R * flat, 0, 0, Math.PI, false); x.fill();
@@ -115,7 +132,7 @@ function refresh() {
   if (a) {
     const isText = a.text !== undefined;
     $('partname').textContent = nameOf(a); $('textparts').hidden = !isText; $('logoparts').hidden = isText;
-    if (isText) { if ($('words').value !== a.text) $('words').value = a.text; $('font').value = a.font; } else $('ground').value = a.ground;
+    if (isText) { if ($('words').value !== a.text) $('words').value = a.text; drawFonts(a); } else $('ground').value = a.ground;
     $('size').value = a.size * 100; $('tilt').value = a.tilt; $('swap').textContent = t(isText ? 'nextColor' : 'swapColors'); $('swap').hidden = !isText && a.slots.length < 2;
   }
   $('inkcount').textContent = t('inksUsed', used.length);
@@ -127,8 +144,29 @@ function refresh() {
   }));
   draw();
 }
+function drawFonts(a) { // each style shown with the customer's own words
+  const names = Object.keys(FONTS), latin = !a.text || /[a-z0-9]/i.test(a.text), list = latin ? names : names.filter((f, i) => i < 4 || f === a.font);
+  if ($('fonts').dataset.list !== list.join()) {
+    $('fonts').dataset.list = list.join();
+    $('fonts').replaceChildren(...list.map(f => {
+      const pick = make('input', { type: 'radio', name: 'font', value: f, onchange: () => { chosen.font = f; touched = true; setText(chosen); } });
+      return make('label', { className: 'f-' + f }, pick, make('b'), make('span', { textContent: t('fonts')[f] }));
+    }));
+  }
+  for (const el of $('fonts').children) { el.children[0].checked = el.children[0].value === a.font; el.children[1].textContent = a.text || t('textStart'); }
+  fitFonts();
+}
+function fitFonts() { // long names are made smaller to fit their box
+  const all = [...$('fonts').querySelectorAll('b')]; all.forEach(b => { b.style.fontSize = ''; });
+  const wide = all.map(b => b.scrollWidth / b.clientWidth); all.forEach((b, i) => { if (wide[i] > 1) b.style.fontSize = Math.max(12, 24.5 / wide[i]) + 'px'; });
+}
+document.fonts.addEventListener('loadingdone', fitFonts);
 const choose = a => { chosen = a; refresh(); };
-function add(a) { a.u = .5 + turn / 360; a.v = things.length ? .72 : .45; a.tilt = 0; things.push(a); touched = true; fail('edesign'); paintThing(a); choose(a); }
+const tallOf = a => a.size * a.pic.height / a.pic.width * ART / cup.height; // as a part of the print area
+function add(a) { // under whatever is already there
+  a.u = .5 + turn / 360; a.tilt = 0; paintThing(a);
+  a.v = things.length ? Math.min(.92, Math.max(...things.map(b => b.v + tallOf(b) / 2)) + tallOf(a) / 2 + .05) : a.text === undefined ? .38 : .45;
+  things.push(a); touched = true; fail('edesign'); choose(a); if (a.text !== undefined) setText(a); }
 
 async function pixelsOf(file) { // small logos are made larger first, so that their edges stay smooth
   const url = URL.createObjectURL(file);
@@ -157,18 +195,17 @@ $('logo').onchange = async () => {
   try {
     const a = { source: await pixelsOf(file), ground: 'all', slots: [], no: ++count };
     if (!setLogo(a)) { a.ground = 'keep'; if (!setLogo(a)) throw 0; }
-    a.size = Math.min(.24, .24 * a.w / a.h); add(a);
+    a.size = Math.min(.24, .24 * a.w / a.h, .58 * cup.height / ART * a.w / a.h); add(a);
   } catch { fail('edesign', t('unreadable')); }
 };
 $('addtext').onclick = () => {
   if (things.length >= 8) return fail('edesign', t('tooManyParts'));
   const behind = rgb(DRINKS[$('drink').value]?.[1] || '#ffffff'), used = usedInks().sort((a, b) => apart(rgb(inks[b]), behind) - apart(rgb(inks[a]), behind)); // the color that shows best
-  add({ text: t('textStart'), font: 'modern', slots: [used[0] ?? 0], size: .24 }); $('words').focus(); $('words').select();
+  add({ text: t('textStart'), font: 'bubbly', slots: [used[0] ?? 0], size: .24 }); $('words').focus(); $('words').select();
 };
-$('words').oninput = () => { const a = chosen, was = a.pic; a.text = $('words').value; paintThing(a); if (a.text && was.height) a.size = Math.min(.6, Math.max(.04, a.size * (a.pic.width / a.pic.height) / (was.width / was.height))); touched = true; refresh(); };
-$('font').onchange = () => { chosen.font = $('font').value; paintThing(chosen); draw(); };
+$('words').oninput = () => { chosen.text = $('words').value; touched = true; setText(chosen); refresh(); };
 $('ground').onchange = () => { const a = chosen, was = a.ground; a.ground = $('ground').value; fail('edesign'); if (!setLogo(a)) { a.ground = was; setLogo(a); fail('edesign', t('nothingLeft')); } things.forEach(paintThing); refresh(); };
-$('size').oninput = () => { chosen.size = $('size').value / 100; draw(); };
+$('size').oninput = () => { chosen.size = $('size').value / 100; if (chosen.text !== undefined) { chosen.scale = chosen.size / chosen.pic.width; chosen.most = Math.max(.32, chosen.size); } draw(); };
 $('tilt').oninput = () => { chosen.tilt = +$('tilt').value; draw(); };
 $('center').onclick = () => { Object.assign(chosen, { u: .5 + turn / 360, v: .5, tilt: 0 }); refresh(); };
 $('swap').onclick = () => { const a = chosen; a.slots = a.text !== undefined ? [(a.slots[0] + 1) % MAX_INKS] : [...a.slots.slice(1), a.slots[0]]; paintThing(a); refresh(); };
@@ -211,6 +248,7 @@ addEventListener('beforeunload', e => { if (touched) e.preventDefault(); });
 for (const id of ['name', 'contact']) $(id).oninput = () => fail(id);
 $('designform').onsubmit = async e => {
   e.preventDefault(); if (sending) return;
+  sending = true; await Promise.all(things.filter(a => a.text !== undefined).map(setText)); sending = false;
   const v = Object.fromEntries(['name', 'contact', 'business', 'amount', 'notes'].map(id => [id, $(id).value.trim()]));
   const file = printFile(), blank = !file.map.some(Boolean);
   fail('edesign', blank && t('needDesign')); fail('name', !v.name && t('needThis')); fail('contact', !v.contact && t('needThis')); fail('esend');
@@ -231,4 +269,4 @@ $('designform').onsubmit = async e => {
 $('change').onclick = () => { $('designdone').hidden = true; $('studio').hidden = false; scrollTo(0, 0); };
 
 setCup(product); refresh();
-document.fonts?.load(FONTS.modern).then(() => { things.forEach(paintThing); draw(); });
+document.fonts.load('600 36px Outfit').then(draw, () => {});

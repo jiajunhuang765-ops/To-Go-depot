@@ -460,3 +460,12 @@ test('customers can design the 90, 95 and 98 mm cups, with three colors at most'
 test('every sentence a page asks for exists', () => {
   for (const page of ['page', 'login', 'register', 'design']) for (const [, key] of readFileSync(new URL(`../views/${page}.html`, import.meta.url), 'utf8').matchAll(/\{\{t\.(\w+)\}\}/g)) assert.equal(typeof TEXT.en[key], 'string', `${page}: ${key}`);
 });
+
+test('the letter styles for cups are served', async () => {
+  const css = await (await fetch(base + '/fonts.css')).text(), names = [...css.matchAll(/url\((\/fonts\/[^)]+)\)/g)].map(m => m[1]);
+  assert.ok(names.length > 300);
+  for (const name of [names[0], names.at(-1)]) { const r = await fetch(base + name); assert.deepEqual([r.status, r.headers.get('content-type')], [200, 'font/woff2']); }
+  assert.deepEqual(names.filter(name => !readdirSync(new URL('../public/fonts', import.meta.url)).includes(name.slice(7))), []);
+  assert.equal((await fetch(base + '/fonts/nope.woff2')).status, 404);
+  assert.deepEqual(Object.keys(TEXT.zh.fonts), Object.keys(TEXT.en.fonts));
+});

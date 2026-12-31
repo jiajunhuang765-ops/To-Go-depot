@@ -51,6 +51,8 @@ Log in and open **Registrations** at the bottom of the site to read them. Only y
 
 The 90, 95 and 98 mm milk tea cups (codes such as PP90-16 or PET98-24) have a **Design this cup** button. Customers add a logo or text, place it on the cup and send it. A design can have at most 3 colors: pictures with more are brought down to 3, and the server makes the print file from a palette that cannot hold a fourth.
 
+Text can be set in nine letter styles, each with Chinese letters. The fonts are in `public/fonts`, under the SIL Open Font License.
+
 Log in and open **Cup designs** at the bottom of the site for the picture, the color codes and the print file: a transparent PNG, 2400 pixels wide, that goes once around the cup. `public/cup.js` holds the rules, with approximate cup shapes. Files are kept in `DATA_DIR/designs`.
 
 ## Printed lists

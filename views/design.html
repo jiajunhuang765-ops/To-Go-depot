@@ -9,6 +9,7 @@
 <link rel="alternate" hreflang="en" href="{{enurl}}"><link rel="alternate" hreflang="zh-Hans" href="{{zhurl}}">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/fonts.css">
 <script type="module" src="/design.js"></script>
 </head>
 <body class="register design">
@@ -36,7 +37,7 @@
     <div id="parts" role="group" aria-label="{{t.onYourCup}}"></div>
     <fieldset class="panel" id="part" hidden><legend class="sr" id="partname"></legend>
       <div id="textparts"><label for="words">{{t.yourText}}</label><input class="field" id="words" maxlength="40" autocomplete="off">
-        <label for="font">{{t.font}}</label><select class="field" id="font"><option value="modern">{{t.fontModern}}</option><option value="classic">{{t.fontClassic}}</option><option value="script">{{t.fontScript}}</option></select></div>
+        <fieldset class="fonts"><legend class="lab">{{t.font}}</legend><div id="fonts"></div></fieldset></div>
       <div id="logoparts"><label for="ground">{{t.background}}</label><select class="field" id="ground"><option value="all">{{t.groundAll}}</option><option value="edge">{{t.groundEdge}}</option><option value="keep">{{t.groundKeep}}</option></select></div>
       <div class="row"><div><label for="size">{{t.size}}</label><input type="range" id="size" min="4" max="60" step="0.5"></div><div><label for="tilt">{{t.tilt}}</label><input type="range" id="tilt" min="-180" max="180"></div></div>
       <div class="papers"><button type="button" class="btn line" id="center">{{t.center}}</button><button type="button" class="btn line" id="swap">{{t.swapColors}}</button><button type="button" class="btn line" id="remove">{{t.takeOff}}</button></div>

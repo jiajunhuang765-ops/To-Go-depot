@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -76,7 +76,8 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
   const login = readFileSync(join(HERE, 'views/login.html'), 'utf8');
   const registerPage = readFileSync(join(HERE, 'views/register.html'), 'utf8');
   const designPage = readFileSync(join(HERE, 'views/design.html'), 'utf8');
-  const files = new Map(['app.js', 'cup.js', 'design.js', 'register.js', 'photo.js', 'certificate.js', 'certificate.png', 'search.js', 'icons.js', 'text.js', 'style.css', 'icon.svg', 'outfit.woff2', 'outfit-license.txt'].map(name => {
+  const fonts = new Set(readdirSync(join(HERE, 'public/fonts')).filter(name => /^[\w.-]+\.woff2$/.test(name)));
+  const files = new Map(['fonts.css', 'fonts/LICENSES.txt', 'app.js', 'cup.js', 'design.js', 'register.js', 'photo.js', 'certificate.js', 'certificate.png', 'search.js', 'icons.js', 'text.js', 'style.css', 'icon.svg', 'outfit.woff2', 'outfit-license.txt'].map(name => {
     const body = readFileSync(join(HERE, 'public', name));
     return ['/' + name, { body, zip: /\.(woff2|png)$/.test(name) ? null : gzipSync(body), type: TYPES[extname(name)], etag: `"${createHash('sha256').update(body).digest('hex').slice(0, 20)}"` }];
   }));
@@ -265,6 +266,11 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
       res.writeHead(200, { ...(pdf ? { 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline; filename="resale-certificate.pdf"' } : HEADERS), 'Content-Type': TYPES[extname(paper)], 'Cache-Control': 'private, no-store' });
       if (req.method === 'HEAD') return res.end();
       return createReadStream(join(papers, paper)).on('error', () => res.destroy()).pipe(res);
+    }
+    if (path.startsWith('/fonts/') && fonts.has(path.slice(7))) {
+      res.writeHead(200, { ...HEADERS, 'Content-Type': 'font/woff2', 'Cache-Control': 'public, max-age=31536000, immutable' });
+      if (req.method === 'HEAD') return res.end();
+      return createReadStream(join(HERE, 'public', path)).on('error', () => res.destroy()).pipe(res);
     }
     const file = files.get(path);
     if (file) {
