@@ -201,6 +201,8 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 @media(max-width:560px){header .wrap,.register header .wrap{display:flex;flex-wrap:wrap;gap:8px}header .tools{display:contents}header .logo{margin-right:auto}header .flag,header .person{order:1}.search{order:2;flex:1 1 45%}#mylist{order:3;padding-inline:12px}#add{order:4;padding-inline:12px}#join{padding-inline:12px}}
 @media(max-width:359px){.logo img{height:44px}.search input{padding-inline:40px 30px;font-size:15px}.search>svg{left:11px}}
 
+#mylist{display:inline-flex;align-items:center;gap:8px}#mylist svg{width:22px;height:22px;flex:none}@media(max-width:560px){#mylist{gap:6px}#mylist b{margin-left:0}}
+@media(min-width:561px) and (max-width:940px){header .wrap{grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;padding-block:10px}.search{grid-column:1/-1;grid-row:2}}
 /* favorites */
 #grid li{position:relative}.heart{position:absolute;top:8px;inset-inline-end:8px;width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid #e3d8d2;border-radius:50%;background:#fff;color:#5a463c;cursor:pointer}.heart[hidden]{display:none}
 .heart svg,#fav svg{width:24px;height:24px;fill:none}.heart:hover,.heart.on{color:#d3222a}.heart.on svg,#fav.on svg{fill:currentColor}#fav svg{flex:none}#fav:not([hidden]){display:inline-flex;align-items:center;gap:8px}#fav.on svg{color:light-dark(#d3222a,#ff6a5e)}
