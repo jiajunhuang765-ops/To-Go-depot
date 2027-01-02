@@ -1,6 +1,6 @@
 // Products live in one SQLite file, images as plain files beside it.
 import { DatabaseSync } from 'node:sqlite';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ICONS, STARTERS } from './public/icons.js';
@@ -16,6 +16,11 @@ const MAX_PAPERS = 400e6; // bytes of registration papers
 const MAX_DESIGNS = 150e6; // bytes of cup designs
 export const PAPER_NAME = /^[a-f0-9]{24}\.(jpg|png|webp|gif|pdf)$/;
 export const IMAGE_NAME = /^[a-f0-9]{24}\.(jpg|png|webp|gif)$/;
+
+const phoneKey = phone => String(phone ?? '').replace(/\D/g, '').slice(-10);
+const hashed = (password, salt = randomBytes(16).toString('hex')) => salt + ':' + scryptSync(password, salt, 32).toString('hex');
+const matches = (password, stored) => { const [salt, hash] = (stored || hashed('')).split(':'); return timingSafeEqual(Buffer.from(hashed(password, salt).split(':')[1], 'hex'), Buffer.from(hash, 'hex')) && !!stored; };
+const goodPassword = (password, field) => { if (typeof password !== 'string' || password.length < 8 || password.length > 200) throw new Invalid(field, 'needPassword'); return password; };
 
 // `key` names a sentence in public/text.js, so the server can answer in the reader's language.
 export class Invalid extends Error {
@@ -58,11 +63,12 @@ export function openCatalog(dataDir) {
     id INTEGER PRIMARY KEY AUTOINCREMENT, details TEXT NOT NULL, art TEXT NOT NULL, picture TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
   // Columns added after the first version, for stores that already have products.
-  for (const [table, column] of [['products', 'description_zh'], ['products', 'unit'], ['products', 'stock'], ['categories', 'name_zh']]) {
+  for (const [table, column] of [['products', 'description_zh'], ['products', 'unit'], ['products', 'stock'], ['categories', 'name_zh'], ['registrations', 'phone_key'], ['registrations', 'pass'], ['registrations', 'code_until']]) {
     if (db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === column)) continue;
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
     if (column === 'name_zh') for (const [name, icon, zh] of STARTERS) db.prepare('UPDATE categories SET name_zh = ? WHERE name = ? AND icon = ?').run(zh, name, icon);
   }
+  for (const r of db.prepare("SELECT id, details FROM registrations WHERE phone_key = ''").all()) db.prepare('UPDATE registrations SET phone_key = ? WHERE id = ?').run(phoneKey(JSON.parse(r.details).phone), r.id);
   const PRODUCT = 'SELECT id, code, description AS desc, description_zh AS descZh, unit, stock, image FROM products';
   const sql = {
     all: db.prepare(PRODUCT + ' ORDER BY id DESC'),
@@ -84,8 +90,11 @@ export function openCatalog(dataDir) {
     addRequest: db.prepare('INSERT INTO requests (name, description, contact, image, created_at) VALUES (?, ?, ?, ?, ?)'),
     delRequest: db.prepare('DELETE FROM requests WHERE id = ? RETURNING image'),
     papers: db.prepare('SELECT id, details, owner_id AS ownerId, permit AS permitPic, certificate, created_at AS at FROM registrations ORDER BY id DESC'),
-    addPapers: db.prepare('INSERT INTO registrations (details, owner_id, permit, certificate, created_at) VALUES (?, ?, ?, ?, ?)'),
+    addPapers: db.prepare('INSERT INTO registrations (details, owner_id, permit, certificate, created_at, phone_key, pass) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     delPapers: db.prepare('DELETE FROM registrations WHERE id = ? RETURNING owner_id, permit, certificate'),
+    byPhone: db.prepare('SELECT id, pass, code_until AS codeUntil FROM registrations WHERE phone_key = ? ORDER BY id DESC'),
+    customer: db.prepare('SELECT id, details, certificate, pass, code_until AS codeUntil FROM registrations WHERE id = ?'),
+    setPass: db.prepare('UPDATE registrations SET pass = ?, code_until = ? WHERE id = ?'),
     unread: db.prepare('SELECT count(*) AS n FROM registrations WHERE seen = 0'),
     read: db.prepare('UPDATE registrations SET seen = 1'),
     designs: db.prepare('SELECT id, details, art, picture, created_at AS at FROM designs ORDER BY id DESC'),
@@ -248,6 +257,8 @@ export function openCatalog(dataDir) {
     register(input, seller, date) {
       const v = clean(input), [[field, key] = []] = Object.entries(problems(v));
       if (field) throw new Invalid(field, key);
+      goodPassword(input.password, 'password');
+      if (sql.byPhone.all(phoneKey(v.phone)).some(r => r.pass)) throw new Invalid('phone', 'phoneTaken');
       const pictures = ['ownerId', 'permitPic'].map(field => {
         const bytes = Buffer.from(String(input?.[field] ?? ''), 'base64'), type = imageType(bytes);
         if (!type) throw new Invalid(field, bytes.length ? 'notImage' : 'needThisPicture');
@@ -258,8 +269,26 @@ export function openCatalog(dataDir) {
       if (readdirSync(paperDir).reduce((sum, name) => sum + statSync(join(paperDir, name)).size, 0) > MAX_PAPERS) throw new Invalid('', 'registrationsFull');
       const pdf = certificatePdf(v, sellerOf(seller), date, strokes);
       const names = [...pictures, [pdf, 'pdf']].map(([bytes, type]) => { const name = randomBytes(12).toString('hex') + '.' + type; writeFileSync(join(paperDir, name), bytes, { mode: 0o600 }); return name; });
-      sql.addPapers.run(JSON.stringify(v), ...names, Date.now());
-      return pdf;
+      const { lastInsertRowid } = sql.addPapers.run(JSON.stringify(v), ...names, Date.now(), phoneKey(v.phone), hashed(input.password));
+      return { pdf, id: Number(lastInsertRowid) };
+    },
+    // ---- a customer's own sign-in: their phone number and password, or for a week a code from the store
+    customer(id) { const r = sql.customer.get(id); return r ? { id: r.id, ...JSON.parse(r.details), certificate: r.certificate, pass: r.pass, hasCode: !!r.codeUntil } : null; },
+    signIn(phone, password) {
+      const given = String(password ?? '').slice(0, 200), rows = sql.byPhone.all(phoneKey(phone)).filter(r => r.pass && !(r.codeUntil && Number(r.codeUntil) < Date.now())).slice(0, 3);
+      if (!rows.length) { matches(given, ''); return 0; }
+      return rows.find(r => matches(r.codeUntil ? given.replace(/\D/g, '') : given, r.pass))?.id || 0;
+    },
+    changePassword(id, now, next) {
+      const r = sql.customer.get(id);
+      if (!r.codeUntil && !matches(String(now ?? '').slice(0, 200), r.pass)) throw new Invalid('now', 'wrongPassword');
+      sql.setPass.run(hashed(goodPassword(next, 'next')), '', id);
+    },
+    makeCode(id) {
+      if (!sql.customer.get(id)) return null;
+      const code = String(randomInt(1e8)).padStart(8, '0');
+      sql.setPass.run(hashed(code), String(Date.now() + 7 * 864e5), id);
+      return code.slice(0, 4) + '-' + code.slice(4);
     },
     removeRegistration(id) {
       const old = sql.delPapers.get(id);

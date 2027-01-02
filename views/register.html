@@ -13,7 +13,7 @@
 <body class="register">
 <header><div class="wrap">
   <a class="logo" href="{{base}}/">{{logo}}</a>
-  <a class="flag" href="{{otherurl}}" hreflang="{{otherlang}}" lang="{{otherlang}}" title="{{t.switchTo}}" aria-label="{{t.switchTo}}">{{flag}}<span>{{t.switchLabel}}</span></a>
+  <div class="tools">{{account}}<a class="flag" href="{{otherurl}}" hreflang="{{otherlang}}" lang="{{otherlang}}" title="{{t.switchTo}}" aria-label="{{t.switchTo}}">{{flag}}<span>{{t.switchLabel}}</span></a></div>
 </div></header>
 <main>
 <form id="reg" class="sheetform" novalidate>
@@ -27,6 +27,7 @@
     <div><label for="phone">{{t.mainPhone}}</label><input class="field" id="phone" type="tel" maxlength="30" autocomplete="tel" placeholder="(234) 567-8900"></div>
   </div>
   <div><label for="email">{{t.emailOptional}}</label><input class="field" id="email" type="email" maxlength="120" autocomplete="email" placeholder="john.doe@example.com"></div>
+  <div><label for="password">{{t.createPassword}}</label><input class="field" id="password" type="password" maxlength="200" autocomplete="new-password" aria-describedby="passuse"><p class="hint" id="passuse">{{t.passwordUse}}</p></div>
   <div><label for="restaurant">{{t.restaurantName}}</label><input class="field" id="restaurant" maxlength="100" autocomplete="off" placeholder="Golden Wok"></div>
   <div><label for="company">{{t.companyName}}</label><input class="field" id="company" maxlength="100" autocomplete="organization" placeholder="Golden Wok LLC"></div>
   <div><label for="street">{{t.streetAddress}}</label><input class="field" id="street" maxlength="120" autocomplete="street-address" placeholder="123 Main St, Suite 100"></div>
@@ -52,7 +53,7 @@
   <button class="btn" id="regsend">{{t.regSend}}</button>
   <p class="hint">{{t.regPrivacy}}</p>
 </form>
-<section id="regdone" class="sheetform" hidden><h1 id="donehead" tabindex="-1">{{t.regDone}}</h1><p>{{t.regDoneText}}</p><p class="acts"><a class="btn" id="getpdf" download="resale-certificate.pdf">{{t.getCopy}}</a><a class="btn line" href="{{base}}/">{{t.browse}}</a></p></section>
+<section id="regdone" class="sheetform" hidden><h1 id="donehead" tabindex="-1">{{t.regDone}}</h1><p>{{t.regDoneText}}</p><p class="acts"><a class="btn" id="getpdf" download="resale-certificate.pdf">{{t.getCopy}}</a><a class="btn line" href="{{base}}/profile">{{t.seeProfile}}</a><a class="btn line" href="{{base}}/">{{t.browse}}</a></p></section>
 </main>
 <script type="application/json" id="data">{{data}}</script>
 </body>

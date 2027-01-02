@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<title>{{t.yourProfile}} | {{store}}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/profile.js"></script>
+</head>
+<body class="register profile">
+<header><div class="wrap">
+  <a class="logo" href="{{base}}/">{{logo}}</a>
+  <div class="tools">{{account}}<a class="flag" href="{{otherurl}}" hreflang="{{otherlang}}" lang="{{otherlang}}" title="{{t.switchTo}}" aria-label="{{t.switchTo}}">{{flag}}<span>{{t.switchLabel}}</span></a></div>
+</div></header>
+<main>
+<form id="signin" class="sheetform" novalidate {{signinhide}}>
+  <h1>{{t.signIn}}</h1><p class="sub">{{t.signInLead}}</p>
+  <div><label for="phone">{{t.phone}}</label><input class="field" id="phone" type="tel" maxlength="30" autocomplete="username tel"></div>
+  <div><label for="password">{{t.password}}</label><input class="field" id="password" type="password" maxlength="200" autocomplete="current-password"></div>
+  <p class="err" id="esignin" role="alert" hidden></p>
+  <button class="btn">{{t.signIn}}</button>
+  <p>{{t.newHere}} <a href="{{base}}/register">{{t.register}}</a></p>
+  <p class="hint">{{t.forgotPassword}}</p>
+</form>
+<section id="me" class="sheetform" {{mehide}}>
+  <h1>{{t.yourProfile}}</h1>
+  <dl>{{details}}</dl>
+  <p class="hint">{{t.changeDetails}}</p>
+  <p class="acts"><a class="btn" href="/my/certificate.pdf" target="_blank">{{t.myCertificate}}</a><a class="btn line" href="{{base}}/list">{{t.myList}}</a><button type="button" class="btn line" id="signout">{{t.signOut}}</button></p>
+  <form id="change" novalidate><h2>{{t.newPasswordHead}}</h2><p class="sub" {{temphide}}>{{t.tempNote}}</p>
+    <div id="nowbox" {{nowhide}}><label for="now">{{t.passwordNow}}</label><input class="field" id="now" type="password" maxlength="200" autocomplete="current-password"></div>
+    <div><label for="next">{{t.newPassword}}</label><input class="field" id="next" type="password" maxlength="200" autocomplete="new-password"><p class="hint">{{t.passwordRule}}</p></div>
+    <p class="err" id="echange" role="alert" hidden></p><p class="ok" id="changed" role="status" hidden>{{t.passwordChanged}}</p>
+    <button class="btn line">{{t.savePassword}}</button>
+  </form>
+</section>
+</main>
+<script type="application/json" id="data">{{data}}</script>
+</body>
+</html>

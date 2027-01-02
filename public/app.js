@@ -7,7 +7,7 @@ import { LANGS, TEXT, UNITS, at, codeOf, descOf, nameOf, say, splitLang } from '
 const $ = id => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
 const PAGE = 60;
-let { lang, admin, store, categories, products, requests, registered, designed } = JSON.parse($('data').textContent);
+let { lang, admin, customer, store, categories, products, requests, registered, designed } = JSON.parse($('data').textContent);
 const t = (key, ...args) => say(lang, key, ...args); // a sentence in the language of this page
 const go = path => at(lang, path);
 let shown = PAGE, route = readRoute();
@@ -148,6 +148,7 @@ function readOrder() {
   return { no: typeof o?.no === 'string' ? o.no : '', items, info: Object.fromEntries(FIELDS.map(f => [f, String(o?.info?.[f] ?? '')])) };
 }
 let order = readOrder();
+if (customer && !['name', 'phone', 'email', 'address'].some(f => order.info[f])) Object.assign(order.info, customer); // someone signed in need not type this again
 function keepOrder() { try { localStorage.setItem(LIST, JSON.stringify(order)); } catch { /* still works until the page closes */ } }
 const qtyOf = id => order.items.find(i => i.id === id)?.qty || 0;
 function setQty(id, value) {
@@ -385,13 +386,14 @@ $('askform').onsubmit = async e => {
 $('askagain').onclick = () => { $('askdone').hidden = true; $('askform').hidden = false; $('rname').focus(); };
 
 const dayOf = at => new Date(at).toLocaleDateString(LANGS[lang].locale, { year: 'numeric', month: 'short', day: 'numeric' });
-function deleter(run) { // a delete button that asks once more
+const deleter = run => twoStep('del', 'delSure', run);
+function twoStep(label, again, run) { // a button that asks once more
   let sure = 0;
-  const calm = () => { clearTimeout(sure); sure = 0; del.disabled = false; del.textContent = t('del'); del.className = 'btn line'; };
-  const del = make('button', { type: 'button', className: 'btn line', textContent: t('del'), onclick: async () => {
-    if (!sure) { del.textContent = t('delSure'); del.className = 'btn bad'; sure = setTimeout(calm, 5000); return; }
+  const calm = () => { clearTimeout(sure); sure = 0; del.disabled = false; del.textContent = t(label); del.className = 'btn line'; };
+  const del = make('button', { type: 'button', className: 'btn line', textContent: t(label), onclick: async () => {
+    if (!sure) { del.textContent = t(again); del.className = 'btn bad'; sure = setTimeout(calm, 5000); return; }
     clearTimeout(sure); del.disabled = true;
-    try { await run(); } catch (e) { calm(); toast(e.message); }
+    try { await run(); calm(); } catch (e) { calm(); toast(e.message); }
   } });
   return del;
 }
@@ -401,8 +403,10 @@ function drawRegistrations(list) {
   $('regs').replaceChildren(...list.map(r => {
     const paper = (name, key) => make('a', { className: 'btn line', href: '/registrations/' + name, target: '_blank', textContent: t(key) });
     const about = [[r.company], [`${r.first} ${r.last}`, r.title], [r.phone, r.email], [r.street, r.city, `${r.state} ${r.zip}`], [t('taxNo', r.permit)]].map(part => part.filter(Boolean).join(', ')).join('\n');
+    const said = make('p', { className: 'code-note', hidden: true }); said.setAttribute('role', 'status');
+    const code = twoStep('makeCode', 'makeCodeSure', async () => { said.textContent = t('codeIs', (await api('POST', `/api/registrations/${r.id}/code`)).code); said.hidden = false; });
     return make('li', {}, make('h3', { textContent: r.restaurant }), make('p', { textContent: about }), make('p', { className: 'hint', textContent: dayOf(r.at) }),
-      make('div', { className: 'papers' }, paper(r.certificate, 'seeCertificate'), paper(r.ownerId, 'seeOwnerId'), paper(r.permitPic, 'seePermit'), deleter(async () => { drawRegistrations((await api('DELETE', '/api/registrations/' + r.id)).registrations); toast(t('registrationDeleted')); })));
+      make('div', { className: 'papers' }, paper(r.certificate, 'seeCertificate'), paper(r.ownerId, 'seeOwnerId'), paper(r.permitPic, 'seePermit'), code, deleter(async () => { drawRegistrations((await api('DELETE', '/api/registrations/' + r.id)).registrations); toast(t('registrationDeleted')); })), said);
   }));
 }
 document.querySelectorAll('[data-registrations]').forEach(b => { b.onclick = async () => {

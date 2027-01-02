@@ -375,9 +375,9 @@ test('a product leads back to its category, and a category to all products', asy
 test('customers register with a signed certificate, and only the owner can open their papers', async () => {
   cookie = (await login(PASSWORD)).headers.get('set-cookie').split(';')[0];
   const visitor = { cookie: '', 'x-forwarded-for': '10.0.1.1' }, picture = PNG.toString('base64');
-  const good = { first: 'Ann', last: '李', title: 'Owner', phone: '(713) 555-0100', email: '', restaurant: '金碗 Golden Wok', company: 'Wok (Texas) \\ LLC', street: '123 Main St', city: 'Houston', state: 'TX', zip: '77001', permit: '1-23456-7890-1', items: 'Cups and lids', business: 'Restaurant', ownerId: picture, permitPic: picture, signature: [[[50, 50], [300, 120], [500, 40]]] };
+  const good = { first: 'Ann', last: '李', title: 'Owner', phone: '(713) 555-0100', email: '', restaurant: '金碗 Golden Wok', company: 'Wok (Texas) \\ LLC', street: '123 Main St', city: 'Houston', state: 'TX', zip: '77001', permit: '1-23456-7890-1', items: 'Cups and lids', business: 'Restaurant', ownerId: picture, permitPic: picture, signature: [[[50, 50], [300, 120], [500, 40]]], password: 'boba tea 8' };
   const send = (change, headers = {}) => call('POST', '/api/register', { ...good, ...change }, { ...visitor, ...headers });
-  for (const [change, field] of [[{ company: '' }, 'company'], [{ company: '金碗公司' }, 'company'], [{ permit: '1234567890' }, 'permit'], [{ zip: '7700' }, 'zip'], [{ email: 'ann' }, 'email'], [{ phone: '555-0100' }, 'phone'], [{ state: 'ZZ' }, 'state'], [{ ownerId: '' }, 'ownerId'], [{ permitPic: 'aGVsbG8=' }, 'permitPic'], [{ signature: [] }, 'signature'], [{ signature: [[[1, 1], [3, 3]]] }, 'signature'], [{ signature: 'x' }, 'signature']]) {
+  for (const [change, field] of [[{ company: '' }, 'company'], [{ company: '金碗公司' }, 'company'], [{ permit: '1234567890' }, 'permit'], [{ zip: '7700' }, 'zip'], [{ email: 'ann' }, 'email'], [{ phone: '555-0100' }, 'phone'], [{ state: 'ZZ' }, 'state'], [{ ownerId: '' }, 'ownerId'], [{ permitPic: 'aGVsbG8=' }, 'permitPic'], [{ signature: [] }, 'signature'], [{ signature: [[[1, 1], [3, 3]]] }, 'signature'], [{ signature: 'x' }, 'signature'], [{ password: 'short' }, 'password'], [{ password: undefined }, 'password']]) {
     const r = await send(change);
     assert.deepEqual([r.status, (await r.json()).field], [400, field], JSON.stringify(change).slice(0, 60));
   }
@@ -475,4 +475,42 @@ test('the logo is on every page', async () => {
   const home = await (await fetch(base + '/')).text();
   assert.ok(home.indexOf('id="biglogo"') > home.indexOf('</main>') && home.indexOf('id="biglogo"') < home.indexOf('id="ask"'), 'and large, just before the product request');
   for (const file of ['/logo.svg', '/logo-dark.svg', '/icon.svg']) assert.equal((await fetch(base + file)).headers.get('content-type'), 'image/svg+xml');
+});
+
+test('customers sign in to their own profile, and the owner can help when a password is forgotten', async () => {
+  cookie = (await login(PASSWORD)).headers.get('set-cookie').split(';')[0];
+  const picture = PNG.toString('base64'), who = { cookie: '', 'x-forwarded-for': '10.0.3.1' };
+  const join = phone => call('POST', '/api/register', { first: 'Ann', last: 'Li', title: 'Owner', phone, restaurant: 'Golden <Wok>', company: 'Wok LLC', street: '1 Main St', city: 'Houston', state: 'TX', zip: '77001', permit: '12345678901', items: 'Cups', business: 'Restaurant', ownerId: picture, permitPic: picture, signature: [[[50, 50], [300, 120]]], password: 'first pass' }, who);
+  const signIn = async (phone, password, from = '10.0.3.2') => { const r = await call('POST', '/api/signin', { phone, password }, { cookie: '', 'x-forwarded-for': from }); return [r.status, r.headers.get('set-cookie')?.split(';')[0]]; };
+  const profile = async mine => (await (await fetch(base + '/profile', { headers: { cookie: mine || '' } })).text());
+  const joined = await join('(713) 555-0199'), mine = joined.headers.get('set-cookie');
+  assert.ok(joined.status === 201 && /^store_customer=.*HttpOnly; SameSite=Lax/.test(mine), 'signed in by registering');
+  const again = await join('+1 713 555 0199'); assert.deepEqual([again.status, (await again.json()).field], [400, 'phone']);
+
+  assert.ok(!(await profile()).includes('Golden'));
+  const page = await profile(mine.split(';')[0]); assert.ok(page.includes('Golden &#60;Wok&#62;') && page.includes('12345678901'));
+  assert.ok((await (await fetch(base + '/')).text()).includes('id="join"'));
+  const home = await (await fetch(base + '/', { headers: { cookie: mine.split(';')[0] } })).text(); assert.ok(!home.includes('id="join"') && home.includes('"phone":"(713) 555-0199"') && !home.includes('12345678901'));
+  const pdf = cookieOf => fetch(base + '/my/certificate.pdf', { headers: { cookie: cookieOf }, redirect: 'manual' });
+  assert.deepEqual([(await pdf(mine.split(';')[0])).headers.get('content-type'), (await pdf('')).status], ['application/pdf', 303]);
+
+  assert.equal((await signIn('713-555-0199', 'wrong one'))[0], 401); assert.equal((await signIn('000', ''))[0], 401);
+  const [ok, session] = await signIn('7135550199', 'first pass'); assert.equal(ok, 200);
+  const [id, until, sig] = session.split('=')[1].split('.');
+  assert.ok(!(await profile(`store_customer=${Number(id) + 1}.${until}.${sig}`)).includes('12345678901') && !(await profile(`store_customer=${id}.${Number(until) + 1}.${sig}`)).includes('12345678901'), 'a cookie cannot be made up');
+  for (const path of ['/api/registrations', '/api/designs']) assert.equal((await call('GET', path, undefined, { cookie: session })).status, 401, 'a customer is not the owner');
+  assert.equal((await call('POST', `/api/registrations/${id}/code`, {}, { cookie: session })).status, 401);
+
+  const change = (body, as) => call('POST', '/api/password', body, { cookie: as, 'x-forwarded-for': '10.0.3.4' });
+  assert.equal((await change({ now: 'nope', password: 'second pass' }, session)).status, 400); assert.equal((await change({ now: 'first pass', password: 'short' }, session)).status, 400);
+  assert.equal((await change({ now: 'first pass', password: 'second pass' }, session)).status, 200);
+  assert.ok(!(await profile(session)).includes('12345678901'), 'other devices are signed out');
+  const list = (await (await call('GET', '/api/registrations')).json()).registrations; assert.ok(!JSON.stringify(list).includes('pass'));
+  const { code } = await (await call('POST', `/api/registrations/${id}/code`, {})).json(); assert.match(code, /^\d{4}-\d{4}$/);
+  assert.equal((await signIn('7135550199', 'second pass'))[0], 401);
+  const [, temp] = await signIn('7135550199', code.replace('-', ' ')); assert.equal((await change({ password: 'third pass' }, temp)).status, 200, 'after a code, no old password is asked for');
+  assert.equal((await signIn('7135550199', code))[0], 401);
+  for (let i = 0; i < 10; i++) await signIn('7135550199', 'guess ' + i, '10.0.4.' + i);
+  assert.equal((await signIn('7135550199', 'third pass', '10.0.5.1'))[0], 429, 'guessing is stopped');
+  await call('DELETE', '/api/registrations/' + id); assert.deepEqual(readdirSync(new URL('file://' + dir + '/registrations')), []);
 });

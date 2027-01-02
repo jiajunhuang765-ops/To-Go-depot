@@ -5,7 +5,7 @@ import { at, say } from './text.js';
 const $ = id => document.getElementById(id);
 const { lang, seller, date } = JSON.parse($('data').textContent), t = (key, ...args) => say(lang, key, ...args);
 const TEXTS = ['first', 'last', 'title', 'phone', 'email', 'restaurant', 'company', 'street', 'city', 'state', 'zip', 'permit', 'items', 'business'];
-const ORDER = [...TEXTS.slice(0, 12), 'ownerId', 'permitPic', 'items', 'business', 'signature']; // as they appear on the page
+const ORDER = [...TEXTS.slice(0, 5), 'password', ...TEXTS.slice(5, 12), 'ownerId', 'permitPic', 'items', 'business', 'signature']; // as they appear on the page
 const read = () => clean(Object.fromEntries(TEXTS.map(id => [id, $(id).value])));
 const pictures = {}; let strokes = [], sending = false, touched = false;
 
@@ -25,6 +25,8 @@ function fillPaper() {
   ink.replaceChildren(...words, ...lines);
 }
 for (const id of TEXTS) $(id).addEventListener('input', () => { touched = true; fail(id); fillPaper(); });
+
+$('password').addEventListener('input', () => { touched = true; fail('password'); });
 
 // ---------- pictures
 for (const id of ['ownerId', 'permitPic']) {
@@ -64,6 +66,7 @@ $('reg').onsubmit = async e => {
   e.preventDefault(); if (sending) return;
   const v = read(), bad = problems(v);
   for (const id of ['ownerId', 'permitPic']) if (!pictures[id]) bad[id] = 'needThisPicture';
+  if ($('password').value.length < 8) bad.password = 'needPassword';
   if (!isSigned(strokes)) bad.signature = 'needSignature';
   for (const id of ORDER) fail(id, bad[id] && t(bad[id]));
   $('regerr').hidden = true;
@@ -72,7 +75,7 @@ $('reg').onsubmit = async e => {
   sending = true; $('regsend').disabled = true; $('regsend').textContent = t('sending');
   try {
     let r;
-    try { r = await fetch(at(lang, '/api/register'), { method: 'POST', headers: { 'x-store': '1', 'content-type': 'application/json' }, body: JSON.stringify({ ...v, signature: strokes, ownerId: await base64(pictures.ownerId), permitPic: await base64(pictures.permitPic) }) }); }
+    try { r = await fetch(at(lang, '/api/register'), { method: 'POST', headers: { 'x-store': '1', 'content-type': 'application/json' }, body: JSON.stringify({ ...v, password: $('password').value, signature: strokes, ownerId: await base64(pictures.ownerId), permitPic: await base64(pictures.permitPic) }) }); }
     catch { throw { message: t('notSent') }; }
     if (!r.ok) { const d = await r.json().catch(() => ({})); throw { field: d.field, message: d.error || t('notSent') }; }
     $('getpdf').href = URL.createObjectURL(await r.blob());

@@ -192,6 +192,15 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text
 #regs{list-style:none;margin:0;padding:0 24px}#regs li{padding-block:20px}#regs li+li{border-top:1px solid var(--line)}#regs h3{margin:0 0 4px;font-size:19px}#regs p{margin:0 0 6px;white-space:pre-line;overflow-wrap:anywhere}.papers{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:560px){#paper{width:640px}.row{gap:12px}.row:has(.drop){grid-template-columns:minmax(0,1fr)}.row.three{grid-template-columns:1fr 1fr}.row.three>:first-child{grid-column:1/-1}#regs{padding-inline:16px}footer .wrap div{flex-wrap:wrap;gap:0 20px}}
 
+/* register and profile in the header */
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}#join{background:var(--brand);color:var(--brandink)}
+.person{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 6px;color:inherit;text-decoration:none;font-weight:600;border-radius:8px;white-space:nowrap}.person:hover{color:var(--link)}.person svg{width:28px;height:28px;flex:none}.person.in svg{color:var(--brandink);background:var(--brand);border-radius:50%;padding:4px}
+.profile #me dl{margin:0;display:block;border:0}.profile #me dl div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;padding:12px 0;border:0;border-bottom:1px solid var(--line);text-align:start;white-space:normal}.profile #me dt{background:none;border:0;padding:0;font-size:inherit;font-weight:400;color:var(--soft)}.profile #me dd{padding:0;font-weight:600;overflow-wrap:anywhere}.profile main a:not(.btn){color:var(--link)}
+.profile .acts{justify-content:flex-start;padding:0}.profile #signin{max-width:480px}#change{display:flex;flex-direction:column;gap:16px;border-top:1px solid var(--line);margin-top:10px}#change .btn{align-self:start}#change .sub{margin-top:-6px}.ok{margin:0;font-weight:600;color:light-dark(#17693f,#7fd6a4)}.code-note{padding:12px 14px;margin-top:10px!important;background:var(--panel);border-radius:8px;font-weight:600}
+@media(max-width:1060px){.person span{display:none}}
+@media(max-width:560px){header .wrap,.register header .wrap{display:flex;flex-wrap:wrap;gap:8px}header .tools{display:contents}header .logo{margin-right:auto}header .flag{order:1}.search{order:2;flex:1 1 45%}#mylist{order:3;padding-inline:12px}#add{order:4;padding-inline:12px}#join{padding-inline:12px}}
+@media(max-width:359px){.logo img{height:44px}.search input{padding-inline:40px 30px;font-size:15px}.search>svg{left:11px}}
+
 /* cup designs */
 #design{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:18px 0}#design .btn{background:var(--brand);color:var(--brandink);min-height:52px;font-size:18px}#design span{color:var(--soft)}
 .studio{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,4vw,56px);align-items:start;margin-top:8px}
