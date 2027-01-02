@@ -74,3 +74,9 @@ ADMIN_PASSWORD="choose-a-long-password" npm start
 ```
 
 Then open http://localhost:3000. Run the tests with `npm test`.
+
+## When the store moves to its own domain
+
+1. Add the domain to the service in Render, and copy the DNS records it shows to the domain's registrar.
+2. Set `SITE_URL` to the new address, deploy, and check that the store opens there.
+3. **Remind the owner: make a QR code that opens the store at the new address.** They asked for this. Make it only once the new address works, so that printed codes point to the right place.
