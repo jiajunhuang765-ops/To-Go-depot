@@ -110,7 +110,7 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
   const origin = req => siteUrl || `${req.headers['x-forwarded-proto']?.split(',')[0].trim() === 'https' ? 'https' : 'http'}://${req.headers.host || 'localhost'}`;
   const common = (lang, path) => { // what every page needs for its language and the flag that switches it
     const other = lang === 'zh' ? 'en' : 'zh';
-    return { lang: LANGS[lang].tag, base: at(lang, ''), otherlang: LANGS[other].tag, otherurl: esc(at(other, path)), flag: FLAGS[other], store: esc(details().name), logo: `<picture><source srcset="/logo-dark.svg" media="(prefers-color-scheme: dark)"><img src="/logo.svg" alt="Happy Chef, ${esc(details().name)}" width="2540" height="1210"></picture>` };
+    return { lang: LANGS[lang].tag, base: at(lang, ''), otherlang: LANGS[other].tag, otherurl: esc(at(other, path)), flag: FLAGS[other], store: esc(details().name), logo: `<picture><source srcset="/logo-dark.svg" media="(prefers-color-scheme: dark)"><img src="/logo.svg" alt="${esc(details().name)}" width="2640" height="1210"></picture>` };
   };
 
   function showPage(req, res, lang, { product = null, category = null, q = '', missing = false, order = false }) {

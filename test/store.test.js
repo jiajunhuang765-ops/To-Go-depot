@@ -471,6 +471,6 @@ test('the letter styles for cups are served', async () => {
 });
 
 test('the logo is on every page', async () => {
-  for (const path of ['/', '/zh/', '/list', '/register', '/design', '/admin']) assert.match(await (await fetch(base + path)).text(), /<a class="logo"[^>]*><picture>.*src="\/logo\.svg" alt="Happy Chef/, path);
+  for (const path of ['/', '/zh/', '/list', '/register', '/design', '/admin']) assert.match(await (await fetch(base + path)).text(), /<a class="logo"[^>]*><picture>.*src="\/logo\.svg" alt="[^"]+"/, path);
   for (const file of ['/logo.svg', '/logo-dark.svg', '/icon.svg']) assert.equal((await fetch(base + file)).headers.get('content-type'), 'image/svg+xml');
 });
