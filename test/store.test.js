@@ -469,3 +469,8 @@ test('the letter styles for cups are served', async () => {
   assert.equal((await fetch(base + '/fonts/nope.woff2')).status, 404);
   assert.deepEqual(Object.keys(TEXT.zh.fonts), Object.keys(TEXT.en.fonts));
 });
+
+test('the logo is on every page', async () => {
+  for (const path of ['/', '/zh/', '/list', '/register', '/design', '/admin']) assert.match(await (await fetch(base + path)).text(), /<a class="logo"[^>]*><picture>.*src="\/logo\.svg" alt="Happy Chef/, path);
+  for (const file of ['/logo.svg', '/logo-dark.svg', '/icon.svg']) assert.equal((await fetch(base + file)).headers.get('content-type'), 'image/svg+xml');
+});

@@ -20,7 +20,7 @@ button{cursor:pointer}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 header .wrap{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px 26px;align-items:center;padding-block:14px}
 .logo{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-weight:800;font-size:22px;line-height:1;white-space:nowrap}
-.logo svg{width:30px;height:38px;flex:none}
+.logo img{display:block;width:auto;height:64px;margin-block:-4px}
 .tools{display:flex;gap:8px;align-items:center}
 .flag{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 6px;color:inherit;text-decoration:none;font-weight:600;white-space:nowrap;border-radius:8px}
 .flag:hover{color:var(--link)}.flag svg{width:33px;height:22px;flex:none;border-radius:3px;box-shadow:0 0 0 1px var(--line)}
@@ -88,7 +88,7 @@ input.field{height:48px;margin-bottom:12px}textarea.field{min-height:150px;flex:
 
 @media(max-width:760px){
 header .wrap{grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;padding-block:10px}
-.search{grid-column:1/-1;grid-row:2}.logo{font-size:19px}.logo svg{width:24px;height:31px}
+.search{grid-column:1/-1;grid-row:2}.logo img{height:56px}
 .hero .wrap{grid-template-columns:minmax(0,1fr);gap:0}.hero div div{padding-block:28px 8px}
 .two{padding:16px;gap:18px}.acts{padding:0 16px 16px}.top{padding-left:16px}
 #grid{gap:24px 14px}}
@@ -152,7 +152,7 @@ dialog .acts{position:sticky;bottom:0;background:var(--bg);border-top:1px solid 
 /* add to list, quantities */
 #grid li{display:flex;flex-direction:column}
 a.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
-.logo span{overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+
 #listcount{min-width:24px;padding:2px 7px;border-radius:12px;background:var(--brand);color:var(--brandink);font-size:14px;line-height:20px;text-align:center}
 .qty{margin-top:12px;min-height:44px}.qty .btn{width:100%}
 .step{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;height:44px;border-radius:8px;box-shadow:inset 0 0 0 1.5px var(--line);overflow:hidden}.step.some{box-shadow:inset 0 0 0 1.5px var(--ink)}
@@ -215,7 +215,7 @@ fieldset.panel{display:flex;flex-direction:column;gap:14px;border:0;margin:0;pad
 #order .bar{align-items:center}#order h1{margin:0;font-size:36px;line-height:1.1;outline:0}
 .sheet{border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,36px)}
 .head{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:26px}
-.shopname{font-size:24px;line-height:1.15;overflow-wrap:anywhere}#shopinfo,#billto,#notesshow{margin:4px 0 0;white-space:pre-line;overflow-wrap:anywhere}
+.sheetlogo{display:block;width:auto;height:72px;margin:0 0 10px -4px}.shopname{font-size:24px;line-height:1.15;overflow-wrap:anywhere}#shopinfo,#billto,#notesshow{margin:4px 0 0;white-space:pre-line;overflow-wrap:anywhere}
 .head .btn{margin-top:10px}
 .doc{text-align:right}.doc strong{font-size:28px;line-height:1.1}
 dl{margin:10px 0 0;display:flex;border:1px solid var(--soft)}dl div{flex:auto;text-align:center;white-space:nowrap}dl div+div{border-left:1px solid var(--soft)}

@@ -77,7 +77,7 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
   const registerPage = readFileSync(join(HERE, 'views/register.html'), 'utf8');
   const designPage = readFileSync(join(HERE, 'views/design.html'), 'utf8');
   const fonts = new Set(readdirSync(join(HERE, 'public/fonts')).filter(name => /^[\w.-]+\.woff2$/.test(name)));
-  const files = new Map(['fonts.css', 'fonts/LICENSES.txt', 'app.js', 'cup.js', 'design.js', 'register.js', 'photo.js', 'certificate.js', 'certificate.png', 'search.js', 'icons.js', 'text.js', 'style.css', 'icon.svg', 'outfit.woff2', 'outfit-license.txt'].map(name => {
+  const files = new Map(['fonts.css', 'fonts/LICENSES.txt', 'app.js', 'cup.js', 'design.js', 'register.js', 'photo.js', 'certificate.js', 'certificate.png', 'search.js', 'icons.js', 'text.js', 'style.css', 'icon.svg', 'logo.svg', 'logo-dark.svg', 'outfit.woff2', 'outfit-license.txt'].map(name => {
     const body = readFileSync(join(HERE, 'public', name));
     return ['/' + name, { body, zip: /\.(woff2|png)$/.test(name) ? null : gzipSync(body), type: TYPES[extname(name)], etag: `"${createHash('sha256').update(body).digest('hex').slice(0, 20)}"` }];
   }));
@@ -110,7 +110,7 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
   const origin = req => siteUrl || `${req.headers['x-forwarded-proto']?.split(',')[0].trim() === 'https' ? 'https' : 'http'}://${req.headers.host || 'localhost'}`;
   const common = (lang, path) => { // what every page needs for its language and the flag that switches it
     const other = lang === 'zh' ? 'en' : 'zh';
-    return { lang: LANGS[lang].tag, base: at(lang, ''), otherlang: LANGS[other].tag, otherurl: esc(at(other, path)), flag: FLAGS[other], store: esc(details().name) };
+    return { lang: LANGS[lang].tag, base: at(lang, ''), otherlang: LANGS[other].tag, otherurl: esc(at(other, path)), flag: FLAGS[other], store: esc(details().name), logo: `<picture><source srcset="/logo-dark.svg" media="(prefers-color-scheme: dark)"><img src="/logo.svg" alt="Happy Chef, ${esc(details().name)}" width="2540" height="1210"></picture>` };
   };
 
   function showPage(req, res, lang, { product = null, category = null, q = '', missing = false, order = false }) {
