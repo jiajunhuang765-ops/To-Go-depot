@@ -120,41 +120,41 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
   const tile = (c, lang) => `<li><a href="${esc(at(lang, categoryPath(c)))}">${icon(c.icon)}<span>${esc(nameOf(c, lang))}</span></a></li>`;
   const origin = req => siteUrl || `${req.headers['x-forwarded-proto']?.split(',')[0].trim() === 'https' ? 'https' : 'http'}://${req.headers.host || 'localhost'}`;
   const PERSON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M4 21c0-4.600 3.500-7 8-7s8 2.400 8 7"/></svg>';
-  const account = (req, lang) => { // Register and the profile, beside the flag
+  const account = (req, lang) => { // Register goes before the flag, the profile after it
     const c = customerOf(req);
-    return `${c || isAdmin(req) ? '' : `<a class="btn" id="join" href="${at(lang, '/register')}">${esc(say(lang, 'register'))}</a>`}<a class="person${c ? ' in' : ''}" href="${at(lang, '/profile')}" aria-label="${esc(say(lang, c ? 'yourProfile' : 'signIn'))}" title="${esc(say(lang, c ? 'yourProfile' : 'signIn'))}">${PERSON}<span>${esc(say(lang, 'profile'))}</span></a>`;
+    return { account: c || isAdmin(req) ? '' : `<a class="btn" id="join" href="${at(lang, '/register')}">${esc(say(lang, 'register'))}</a>`, person: `<a class="person${c ? ' in' : ''}" href="${at(lang, '/profile')}" aria-label="${esc(say(lang, c ? 'yourProfile' : 'signIn'))}" title="${esc(say(lang, c ? 'yourProfile' : 'signIn'))}">${PERSON}<span>${esc(say(lang, 'profile'))}</span></a>` };
   };
   const common = (req, lang, path) => { // what every page needs for its language and the flag that switches it
     const other = lang === 'zh' ? 'en' : 'zh';
-    return { account: account(req, lang), lang: LANGS[lang].tag, base: at(lang, ''), otherlang: LANGS[other].tag, otherurl: esc(at(other, path)), flag: FLAGS[other], store: esc(details().name), logo: `<picture><source srcset="/logo-dark.svg" media="(prefers-color-scheme: dark)"><img src="/logo.svg" alt="${esc(details().name)}" width="2640" height="1210"></picture>` };
+    return { ...account(req, lang), lang: LANGS[lang].tag, base: at(lang, ''), otherlang: LANGS[other].tag, otherurl: esc(at(other, path)), flag: FLAGS[other], store: esc(details().name), logo: `<picture><source srcset="/logo-dark.svg" media="(prefers-color-scheme: dark)"><img src="/logo.svg" alt="${esc(details().name)}" width="2640" height="1210"></picture>` };
   };
 
-  function showPage(req, res, lang, { product = null, category = null, q = '', missing = false, order = false }) {
+  function showPage(req, res, lang, { product = null, category = null, q = '', missing = false, order = false, favorites = null }) {
     const t = (key, ...args) => say(lang, key, ...args);
     const store = details(), storeName = store.name;
     const products = catalog.all(), categories = catalog.categories(), admin = isAdmin(req);
-    const hits = category ? products.filter(p => p.cats.includes(category.id)) : find(products, q);
+    const hits = favorites ? favorites.map(id => products.find(p => p.id === id)).filter(Boolean) : category ? products.filter(p => p.cats.includes(category.id)) : find(products, q);
     const shown = hits.slice(0, PAGE);
-    const home = !product && !category && !q && !order;
-    const path = product ? productPath(product) : category ? categoryPath(category) : order ? '/list' : '/';
-    const title = [product ? codeOf(product, lang) : category ? nameOf(category, lang) : order ? t('myList') : q ? t('quoted', q) : '', storeName].filter(Boolean).join(' | ');
+    const home = !product && !category && !q && !order && !favorites;
+    const path = product ? productPath(product) : category ? categoryPath(category) : order ? '/list' : favorites ? '/favorites' : '/';
+    const title = [product ? codeOf(product, lang) : category ? nameOf(category, lang) : order ? t('myList') : favorites ? t('favorites') : q ? t('quoted', q) : '', storeName].filter(Boolean).join(' | ');
     const about = product ? short(descOf(product, lang)) : category ? t('aboutCategory', nameOf(category, lang), storeName) : t('aboutStore', storeName);
     const parent = product && categories.find(c => product.cats.includes(c.id)); // a product leads back to its category
-    const c = customerOf(req), customer = c && { name: `${c.first} ${c.last}, ${c.restaurant}`, phone: c.phone, email: c.email, address: `${c.street}\n${c.city}, ${c.state} ${c.zip}` };
+    const c = customerOf(req), customer = c && { name: `${c.first} ${c.last}, ${c.restaurant}`, phone: c.phone, email: c.email, address: `${c.street}\n${c.city}, ${c.state} ${c.zip}`, favorites: catalog.favorites(c.id) };
     const data = { lang, admin, customer, store, categories, products, requests: admin ? catalog.requests() : [], registered: admin ? catalog.newRegistrations() : 0, designed: admin ? catalog.newDesigns() : 0 };
     html(req, res, missing ? 404 : 200, fill(page, lang, {
       ...common(req, lang, q ? '/?q=' + encodeURIComponent(q) : path),
       title: esc(title), about: esc(about), q: esc(q), url: esc(origin(req) + at(lang, path)), enurl: esc(origin(req) + path), zhurl: esc(origin(req) + at('zh', path)),
-      robots: q || missing || order ? '<meta name="robots" content="noindex">' : '',
+      robots: q || missing || order || favorites ? '<meta name="robots" content="noindex">' : '',
       ogimage: product?.image ? `<meta property="og:image" content="${esc(origin(req))}/images/${esc(product.image)}">` : '',
-      listhide: product || order ? 'hidden' : '', orderhide: order ? '' : 'hidden', herohide: home ? '' : 'hidden', askhide: order ? 'hidden' : '', catshide: home && (categories.length || admin) ? '' : 'hidden', cats: categories.map(c => tile(c, lang)).join(''), backhide: category ? '' : 'hidden', itemhide: product ? '' : 'hidden',
+      listhide: product || order ? 'hidden' : '', orderhide: order ? '' : 'hidden', herohide: home ? '' : 'hidden', askhide: order ? 'hidden' : '', catshide: home && (categories.length || admin) ? '' : 'hidden', cats: categories.map(c => tile(c, lang)).join(''), backhide: category || favorites ? '' : 'hidden', itemhide: product ? '' : 'hidden',
       backurl: esc(at(lang, parent ? categoryPath(parent) : '/')), backname: esc(parent ? nameOf(parent, lang) : t('allProducts')),
-      heading: esc(category ? nameOf(category, lang) : q ? t('results', q) : t('allProducts')),
+      heading: esc(favorites ? t('favorites') : category ? nameOf(category, lang) : q ? t('results', q) : t('allProducts')),
       count: products.length ? q ? t('countOf', hits.length, products.length) : t('count', hits.length) : '',
       gridclass: shown.some(p => p.image) ? '' : 'plain', grid: shown.map((p, i) => card(p, i, lang, categories)).join(''),
       notehide: hits.length ? 'hidden' : '',
-      notehead: esc(missing ? t('goneHead') : q && products.length ? t('noMatch', q) : category && products.length ? t('emptyCategory') : t('noProducts')),
-      notetext: esc(missing ? t('goneText') : q && products.length ? t('noMatchText') : t('checkBack')),
+      notehead: esc(favorites ? t('favEmpty') : missing ? t('goneHead') : q && products.length ? t('noMatch', q) : category && products.length ? t('emptyCategory') : t('noProducts')),
+      notetext: esc(favorites ? t('favEmptyText') : missing ? t('goneText') : q && products.length ? t('noMatchText') : t('checkBack')),
       designhide: cupOf(product) ? '' : 'hidden', designurl: product ? esc(at(lang, '/design?cup=' + product.id)) : '',
       itempic: product ? pic(product, lang, categories) : '', itemkey: product ? esc(product.image || iconOf(product, categories)) : '', itemcode: product ? esc(codeOf(product, lang)) : '', itemdesc: product ? esc(descOf(product, lang)) : '', itemunit: product ? esc(t('soldBy', product.unit)) : '', itemstock: stockNote(product, lang),
       data: JSON.stringify(data).replace(/</g, '\\u003c'),
@@ -171,7 +171,9 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
   function showProfile(req, res, lang) {
     const c = customerOf(req), t = key => esc(say(lang, key));
     const rows = c ? [['restaurant', c.restaurant], ['company', c.company], ['contactName', [`${c.first} ${c.last}`, c.title].filter(Boolean).join(', ')], ['phone', c.phone], ['email', c.email], ['address', `${c.street}, ${c.city}, ${c.state} ${c.zip}`], ['taxLabel', c.permit]] : [];
+    const products = c ? catalog.all() : [], categories = c ? catalog.categories() : [], liked = c ? catalog.favorites(c.id).map(id => products.find(p => p.id === id)).filter(Boolean) : [];
     html(req, res, 200, fill(profilePage, lang, {
+      favorites: liked.slice(0, 8).map(p => `<li><a href="${esc(at(lang, productPath(p)))}"><span class="pic">${pic(p, lang, categories)}</span><span>${esc(codeOf(p, lang))}</span></a></li>`).join(''), favcount: liked.length || '', favhide: liked.length ? '' : 'hidden', nofavhide: liked.length ? 'hidden' : '',
       ...common(req, lang, '/profile'), signinhide: c ? 'hidden' : '', mehide: c ? '' : 'hidden', temphide: c?.hasCode ? '' : 'hidden', nowhide: c?.hasCode ? 'hidden' : '',
       details: rows.filter(r => r[1]).map(([key, value]) => `<div><dt>${t(key)}</dt><dd>${esc(value)}</dd></div>`).join(''), data: JSON.stringify({ lang }),
     }), { 'Cache-Control': 'private, no-store' });
@@ -200,12 +202,13 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
       count();
       return joining ? send(req, res, 201, 'application/pdf', made.pdf, { 'Cache-Control': 'private, no-store', 'Set-Cookie': customerCookie(req, made.id) }) : json(req, res, 201, {});
     }
-    if (['/api/signin', '/api/signout', '/api/password'].includes(path) && req.method === 'POST') { // customers
+    if (['/api/signin', '/api/signout', '/api/password', '/api/favorites'].includes(path) && req.method === 'POST') { // customers
       let input;
       try { input = JSON.parse(await readBody(req, 1e4)) || {}; } catch (e) { if (e.status) throw e; return problem(400, 'badRequest'); }
       if (path === '/api/signout') return json(req, res, 200, {}, { 'Set-Cookie': customerCookie(req, 0) });
       const me = customerOf(req), who = caller(req), phone = path === '/api/signin' ? String(input.phone ?? '').replace(/\D/g, '').slice(-10) : 'id' + me?.id;
       if (path === '/api/password' && !me) return problem(401, 'expired');
+      if (path === '/api/favorites') return !me ? problem(401, 'favSignIn') : catalog.setFavorite(me.id, input.id, input.on === true) ? json(req, res, 200, { favorites: catalog.favorites(me.id) }, { 'Cache-Control': 'private, no-store' }) : problem(404, 'goneHead');
       if (locked(who, phone)) return problem(429, 'tooManySignins');
       if (path === '/api/signin') {
         const id = catalog.signIn(phone, input.password);
@@ -282,6 +285,7 @@ export function createStore({ dataDir, password, storeName: firstName = 'To-Go D
     }
     if (path === '/design') return showDesign(req, res, lang, Number(url.searchParams.get('cup')));
     if (path === '/list') return showPage(req, res, lang, { order: true });
+    if (path === '/favorites') { const c = customerOf(req); return c ? showPage(req, res, lang, { favorites: catalog.favorites(c.id) }) : go(res, at(lang, '/profile')); }
     const item = /^\/product\/(\d{1,15})(?:\/|$)/.exec(path);
     if (item) {
       const product = catalog.get(Number(item[1]));

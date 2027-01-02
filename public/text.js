@@ -75,6 +75,8 @@ export const TEXT = {
     designNote: 'Sending a design is not an order. Only use logos you have the right to print. Colors and sizes on the finished cup can differ a little.', designDone: 'Design sent', designDoneText: 'The store has your design and will contact you before anything is printed.', savePicture: 'Save the picture', keepDesigning: 'Keep designing',
     needDesign: 'Add a logo or text first.', tooManyParts: 'That’s the most a cup can hold. Remove something first.', nothingLeft: 'Nothing would be left of this logo, so its background was kept as it was.', threeInks: 'A design can have at most 3 colors.', designsFull: 'The store can’t take more designs right now. Please contact the store.',
     cupDesigns: 'Cup designs', newDesigns: n => `${n1(n, 'new cup design')}`, noDesigns: 'No cup designs yet. When a customer sends one, it shows up here.', printFile: 'Print file (PNG)', cupPictureFile: 'Cup picture', designDeleted: 'Design deleted',
+    // favorites
+    favorites: 'My favorites', favAdd: 'Add to favorites', favIn: 'In your favorites', favOf: c => `Favorite ${c}`, favSaved: 'Added to your favorites.', favGone: 'Removed from your favorites.', favOrder: 'See all and order', favEmpty: 'No favorites yet', favEmptyText: 'Tap the heart on any product to keep it here.', favSignIn: 'Sign in or register to save your favorites.',
     // customer profiles
     profile: 'Profile', yourProfile: 'Your profile', signIn: 'Sign in', signOut: 'Sign out', signInLead: 'Use the phone number and password you registered with.', newHere: 'New here?', forgotPassword: 'Forgot your password, or registered before you could choose one? Ask the store for a sign-in code and type it in as your password.',
     needSignIn: 'Enter your phone number and password.', wrongSignIn: 'That phone number and password don’t match.', tooManySignins: 'Too many attempts. Wait 15 minutes, then try again.', restaurant: 'Restaurant', company: 'Company', contactName: 'Name', taxLabel: 'Sales tax number',
@@ -154,6 +156,7 @@ export const TEXT = {
     designNote: '发送设计不等于下单。请只使用您有权印刷的标志。成品的颜色和大小可能略有不同。', designDone: '设计已发送', designDoneText: '店家已收到您的设计，印刷前会与您联系。', savePicture: '保存图片', keepDesigning: '继续设计',
     needDesign: '请先添加标志或文字。', tooManyParts: '杯子上的内容已达上限，请先移除一些。', nothingLeft: '这样标志会全部消失，所以背景保持不变。', threeInks: '每个设计最多3种颜色。', designsFull: '店家暂时无法接收更多设计，请直接联系店家。',
     cupDesigns: '杯子设计', newDesigns: n => `${n}个新的杯子设计`, noDesigns: '暂时没有杯子设计。客户发送后，会显示在这里。', printFile: '印刷文件（PNG）', cupPictureFile: '杯子图片', designDeleted: '设计已删除',
+    favorites: '我的收藏', favAdd: '加入收藏', favIn: '已收藏', favOf: c => `收藏 ${c}`, favSaved: '已加入收藏。', favGone: '已取消收藏。', favOrder: '查看全部并选购', favEmpty: '还没有收藏', favEmptyText: '点击产品上的爱心，即可收藏到这里。', favSignIn: '请登录或注册，以保存您的收藏。',
     profile: '我的资料', yourProfile: '我的资料', signIn: '登录', signOut: '退出登录', signInLead: '请使用注册时的电话号码和密码。', newHere: '还没有注册？', forgotPassword: '忘记密码，或注册时还没有设置密码？请向店家索取登录码，并把它当作密码输入。',
     needSignIn: '请输入电话号码和密码。', wrongSignIn: '电话号码或密码不正确。', tooManySignins: '尝试次数过多，请等15分钟再试。', restaurant: '餐馆', company: '公司', contactName: '姓名', taxLabel: '销售税号',
     changeDetails: '如需更改以上资料，请联系店家。', myCertificate: '打开已签名的证明', newPasswordHead: '更改密码', tempNote: '您使用了店家提供的登录码，请现在设置自己的密码。', passwordNow: '当前密码', newPassword: '新密码', createPassword: '设置密码', passwordRule: '至少8个字符。', savePassword: '保存密码', passwordChanged: '密码已保存。',

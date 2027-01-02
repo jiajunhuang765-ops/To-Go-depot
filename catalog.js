@@ -59,6 +59,10 @@ export function openCatalog(dataDir) {
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, description TEXT NOT NULL, contact TEXT NOT NULL, image TEXT NOT NULL, created_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS registrations (
     id INTEGER PRIMARY KEY AUTOINCREMENT, details TEXT NOT NULL, owner_id TEXT NOT NULL, permit TEXT NOT NULL, certificate TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS favorites (
+    customer_id INTEGER NOT NULL REFERENCES registrations(id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    added_at INTEGER NOT NULL, PRIMARY KEY (customer_id, product_id)) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS designs (
     id INTEGER PRIMARY KEY AUTOINCREMENT, details TEXT NOT NULL, art TEXT NOT NULL, picture TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
@@ -94,6 +98,9 @@ export function openCatalog(dataDir) {
     delPapers: db.prepare('DELETE FROM registrations WHERE id = ? RETURNING owner_id, permit, certificate'),
     byPhone: db.prepare('SELECT id, pass, code_until AS codeUntil FROM registrations WHERE phone_key = ? ORDER BY id DESC'),
     customer: db.prepare('SELECT id, details, certificate, pass, code_until AS codeUntil FROM registrations WHERE id = ?'),
+    favorites: db.prepare('SELECT product_id AS id FROM favorites WHERE customer_id = ? ORDER BY added_at DESC, product_id DESC'),
+    addFavorite: db.prepare('INSERT OR IGNORE INTO favorites (customer_id, product_id, added_at) VALUES (?, ?, ?)'),
+    delFavorite: db.prepare('DELETE FROM favorites WHERE customer_id = ? AND product_id = ?'),
     setPass: db.prepare('UPDATE registrations SET pass = ?, code_until = ? WHERE id = ?'),
     unread: db.prepare('SELECT count(*) AS n FROM registrations WHERE seen = 0'),
     read: db.prepare('UPDATE registrations SET seen = 1'),
@@ -278,6 +285,12 @@ export function openCatalog(dataDir) {
       const given = String(password ?? '').slice(0, 200), rows = sql.byPhone.all(phoneKey(phone)).filter(r => r.pass && !(r.codeUntil && Number(r.codeUntil) < Date.now())).slice(0, 3);
       if (!rows.length) { matches(given, ''); return 0; }
       return rows.find(r => matches(r.codeUntil ? given.replace(/\D/g, '') : given, r.pass))?.id || 0;
+    },
+    favorites: id => sql.favorites.all(id).map(r => r.id), // newest first
+    setFavorite(customer, product, on) {
+      if (!Number.isSafeInteger(product) || !sql.one.get(product)) return false;
+      on ? sql.addFavorite.run(customer, product, Date.now()) : sql.delFavorite.run(customer, product);
+      return true;
     },
     changePassword(id, now, next) {
       const r = sql.customer.get(id);

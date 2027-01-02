@@ -47,6 +47,8 @@ A form at the bottom of the site lets customers ask for a product, with a name, 
 
 Registering also gives the customer a **Profile**, at the top right. They sign in with their phone number and the password they chose, see their details and certificate, and have their name and address filled in on lists. Passwords are kept only as salted hashes. If someone forgets theirs, **Make sign-in code** in **Registrations** gives you a code for them that works for 7 days.
 
+Signed-in customers can tap the heart on any product. Their favorites are kept with their profile, and `/favorites` shows them with quantities, ready to order.
+
 Log in and open **Registrations** at the bottom of the site to read them. Only you can open the papers. They are kept in `DATA_DIR/registrations`, never in this repository. Your store's name and address on the certificate come from **Store details**, so fill those in first. The blank form is `seed/certificate.pdf`; `public/certificate.js` says where each answer goes.
 
 ## Cup designs

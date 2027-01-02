@@ -18,7 +18,7 @@
 <header><div class="wrap">
   <a class="logo" href="{{base}}/" data-nav>{{logo}}</a>
   <form class="search" id="searchform" role="search" action="{{base}}/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="7"/><path d="m16 16 5.500 5.500"/></svg><input id="q" name="q" type="search" value="{{q}}" maxlength="200" placeholder="{{t.searchHint}}" aria-label="{{t.searchLabel}}" autocomplete="off" enterkeyhint="search"><button type="button" id="clear" aria-label="{{t.clearSearch}}" hidden>×</button></form>
-  <div class="tools"><a class="btn line" id="mylist" href="{{base}}/list" data-nav>{{t.myList}} <b id="listcount" hidden></b></a><button class="btn" id="add" hidden>{{t.addShort}}<span class="wide">{{t.addRest}}</span></button>{{account}}<a class="flag" id="lang" href="{{otherurl}}" hreflang="{{otherlang}}" lang="{{otherlang}}" title="{{t.switchTo}}" aria-label="{{t.switchTo}}">{{flag}}<span>{{t.switchLabel}}</span></a></div>
+  <div class="tools"><a class="btn line" id="mylist" href="{{base}}/list" data-nav>{{t.myList}} <b id="listcount" hidden></b></a><button class="btn" id="add" hidden>{{t.addShort}}<span class="wide">{{t.addRest}}</span></button>{{account}}<a class="flag" id="lang" href="{{otherurl}}" hreflang="{{otherlang}}" lang="{{otherlang}}" title="{{t.switchTo}}" aria-label="{{t.switchTo}}">{{flag}}<span>{{t.switchLabel}}</span></a>{{person}}</div>
 </div></header>
 
 <p class="reqbar noprint" id="reqbar" hidden><span id="reqtext"></span> <button class="btn" data-requests>{{t.viewRequests}}</button></p>
@@ -61,7 +61,7 @@
     <div><h1 id="vcode" tabindex="-1">{{itemcode}}</h1><p id="vdesc">{{itemdesc}}</p><p class="soldby" id="vunit">{{itemunit}}</p><p class="tags" id="vcats"></p>
       <div class="qty" id="vqty">{{itemstock}}</div>
       <p id="design" {{designhide}}><a class="btn" id="designlink" href="{{designurl}}">{{t.designThis}}</a><span>{{t.designThisNote}}</span></p>
-      <div class="acts"><button class="btn line" id="copy">{{t.copyCode}}</button><button class="btn" id="chg" hidden>{{t.editProduct}}</button><button class="btn line" id="del" hidden>{{t.del}}</button></div></div></div>
+      <div class="acts"><button class="btn line" id="fav" hidden></button><button class="btn line" id="copy">{{t.copyCode}}</button><button class="btn" id="chg" hidden>{{t.editProduct}}</button><button class="btn line" id="del" hidden>{{t.del}}</button></div></div></div>
   </article>
   <section id="list" {{listhide}}>
     <a class="back" id="catback" href="{{base}}/" data-nav {{backhide}}>{{t.allProducts}}</a>

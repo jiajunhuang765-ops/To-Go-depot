@@ -12,16 +12,16 @@
 <body class="register profile">
 <header><div class="wrap">
   <a class="logo" href="{{base}}/">{{logo}}</a>
-  <div class="tools">{{account}}<a class="flag" href="{{otherurl}}" hreflang="{{otherlang}}" lang="{{otherlang}}" title="{{t.switchTo}}" aria-label="{{t.switchTo}}">{{flag}}<span>{{t.switchLabel}}</span></a></div>
+  <div class="tools">{{account}}<a class="flag" href="{{otherurl}}" hreflang="{{otherlang}}" lang="{{otherlang}}" title="{{t.switchTo}}" aria-label="{{t.switchTo}}">{{flag}}<span>{{t.switchLabel}}</span></a>{{person}}</div>
 </div></header>
 <main>
 <form id="signin" class="sheetform" novalidate {{signinhide}}>
-  <h1>{{t.signIn}}</h1><p class="sub">{{t.signInLead}}</p>
+  <h1>{{t.signIn}}</h1><p class="ok" id="savenote" hidden>{{t.favSignIn}}</p><p class="sub">{{t.signInLead}}</p>
   <div><label for="phone">{{t.phone}}</label><input class="field" id="phone" type="tel" maxlength="30" autocomplete="username tel"></div>
   <div><label for="password">{{t.password}}</label><input class="field" id="password" type="password" maxlength="200" autocomplete="current-password"></div>
   <p class="err" id="esignin" role="alert" hidden></p>
   <button class="btn">{{t.signIn}}</button>
-  <p>{{t.newHere}} <a href="{{base}}/register">{{t.register}}</a></p>
+  <p>{{t.newHere}} <a id="tojoin" href="{{base}}/register">{{t.register}}</a></p>
   <p class="hint">{{t.forgotPassword}}</p>
 </form>
 <section id="me" class="sheetform" {{mehide}}>
@@ -29,6 +29,8 @@
   <dl>{{details}}</dl>
   <p class="hint">{{t.changeDetails}}</p>
   <p class="acts"><a class="btn" href="/my/certificate.pdf" target="_blank">{{t.myCertificate}}</a><a class="btn line" href="{{base}}/list">{{t.myList}}</a><button type="button" class="btn line" id="signout">{{t.signOut}}</button></p>
+  <section id="favs"><h2>{{t.favorites}} <span>{{favcount}}</span></h2><div {{nofavhide}}><p class="sub">{{t.favEmptyText}}</p><a class="btn line" href="{{base}}/">{{t.browse}}</a></div>
+    <ul {{favhide}}>{{favorites}}</ul><p class="acts" {{favhide}}><a class="btn" href="{{base}}/favorites">{{t.favOrder}}</a></p></section>
   <form id="change" novalidate><h2>{{t.newPasswordHead}}</h2><p class="sub" {{temphide}}>{{t.tempNote}}</p>
     <div id="nowbox" {{nowhide}}><label for="now">{{t.passwordNow}}</label><input class="field" id="now" type="password" maxlength="200" autocomplete="current-password"></div>
     <div><label for="next">{{t.newPassword}}</label><input class="field" id="next" type="password" maxlength="200" autocomplete="new-password"><p class="hint">{{t.passwordRule}}</p></div>

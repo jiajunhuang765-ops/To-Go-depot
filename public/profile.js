@@ -7,6 +7,10 @@ async function post(path, body) {
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || t('notSent'));
 }
+// Someone who tapped a heart before signing in: it is saved once they have, and they go back to where they were.
+const save = Number(new URLSearchParams(location.search).get('save')) || 0;
+if (save) { $('savenote').hidden = false; $('tojoin').search = '?save=' + save; const join = $('join'); if (join) join.search = '?save=' + save; }
+const before = () => { try { const u = new URL(document.referrer); if (u.origin === location.origin && !/\/(profile|register|admin)$/.test(u.pathname)) return u.pathname + u.search; } catch { /* came from nowhere */ } return at(lang, '/favorites'); };
 const fail = (id, text) => { $(id).textContent = text || ''; $(id).hidden = !text; };
 function onSend(form, error, run) {
   form.onsubmit = async e => {
@@ -18,7 +22,9 @@ function onSend(form, error, run) {
 onSend($('signin'), 'esignin', async () => {
   if (!$('phone').value.trim() || !$('password').value) { $($('phone').value.trim() ? 'password' : 'phone').focus(); throw new Error(t('needSignIn')); }
   await post('/api/signin', { phone: $('phone').value, password: $('password').value });
-  location.reload();
+  if (!save) return location.reload();
+  await post('/api/favorites', { id: save, on: true }).catch(() => {});
+  location.assign(before());
 });
 onSend($('change'), 'echange', async () => {
   $('changed').hidden = true;

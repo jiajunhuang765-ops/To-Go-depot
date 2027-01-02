@@ -514,3 +514,24 @@ test('customers sign in to their own profile, and the owner can help when a pass
   assert.equal((await signIn('7135550199', 'third pass', '10.0.5.1'))[0], 429, 'guessing is stopped');
   await call('DELETE', '/api/registrations/' + id); assert.deepEqual(readdirSync(new URL('file://' + dir + '/registrations')), []);
 });
+
+test('customers keep favorites with their profile', async () => {
+  cookie = (await login(PASSWORD)).headers.get('set-cookie').split(';')[0];
+  const picture = PNG.toString('base64'), visitor = { cookie: '', 'x-forwarded-for': '10.0.6.1' }, ids = [];
+  const join = async (phone, from) => (await call('POST', '/api/register', { first: 'Ann', last: 'Li', title: 'Owner', phone, restaurant: 'Wok', company: 'Wok LLC', street: '1 Main St', city: 'Houston', state: 'TX', zip: '77001', permit: '12345678901', items: 'Cups', business: 'Restaurant', ownerId: picture, permitPic: picture, signature: [[[50, 50], [300, 120]]], password: 'first pass' }, { cookie: '', 'x-forwarded-for': from })).headers.get('set-cookie').split(';')[0];
+  const [ann, bob] = [await join('713 555 0111', '10.0.6.2'), await join('713 555 0222', '10.0.6.3')];
+  for (const code of ['FAV-1', 'FAV-2']) { const r = await call('POST', '/api/products', { code, desc: 'A favorite cup' }); assert.ok(r.ok); await r.text(); ids.push(JSON.parse(/id="data">(.*?)<\/script>/s.exec(await (await fetch(base + '/')).text())[1]).products.find(p => p.code === code).id); }
+  const like = (id, on, as) => call('POST', '/api/favorites', { id, on }, { cookie: as }), page = (path, as) => fetch(base + path, { headers: { cookie: as }, redirect: 'manual' });
+  assert.equal((await call('POST', '/api/favorites', { id: ids[0], on: true }, visitor)).status, 401);
+  assert.equal((await page('/favorites', '')).headers.get('location'), '/profile');
+  for (const bad of [999999, 'x', null, 1.5]) assert.equal((await like(bad, true, ann)).status, 404);
+  await like(ids[0], true, ann); await like(ids[0], true, ann);
+  assert.deepEqual((await (await like(ids[1], true, ann)).json()).favorites.toSorted(), ids.toSorted());
+  const mine = await (await page('/favorites', ann)).text(); assert.ok(mine.includes(`data-id="${ids[0]}"`) && mine.includes(`data-id="${ids[1]}"`) && mine.includes('noindex'));
+  assert.ok((await (await page('/profile', ann)).text()).includes('FAV-1') && !(await (await page('/profile', bob)).text()).includes('FAV-1'), 'each customer has their own');
+  assert.deepEqual((await (await like(ids[0], false, ann)).json()).favorites, [ids[1]]);
+  assert.ok((await call('DELETE', '/api/products/' + ids[1])).ok); assert.deepEqual((await (await like(ids[0], false, ann)).json()).favorites, [], 'a deleted product leaves the favorites');
+  await call('DELETE', '/api/products/' + ids[0]);
+  const home = await (await fetch(base + '/')).text(); assert.ok(home.indexOf('id="join"') < home.indexOf('class="flag"') && home.indexOf('class="flag"') < home.indexOf('class="person"'), 'the profile is to the right of the language');
+  for (const r of (await (await call('GET', '/api/registrations')).json()).registrations) assert.ok((await call('DELETE', '/api/registrations/' + r.id)).ok);
+});

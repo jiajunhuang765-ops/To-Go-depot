@@ -79,6 +79,8 @@ $('reg').onsubmit = async e => {
     catch { throw { message: t('notSent') }; }
     if (!r.ok) { const d = await r.json().catch(() => ({})); throw { field: d.field, message: d.error || t('notSent') }; }
     $('getpdf').href = URL.createObjectURL(await r.blob());
+    const save = Number(new URLSearchParams(location.search).get('save')); // a heart they tapped before registering
+    if (save) fetch('/api/favorites', { method: 'POST', headers: { 'x-store': '1', 'content-type': 'application/json' }, body: JSON.stringify({ id: save, on: true }) }).catch(() => {});
     touched = false; $('reg').hidden = true; $('regdone').hidden = false; scrollTo(0, 0); $('donehead').focus();
   } catch (err) {
     if (ORDER.includes(err.field)) { fail(err.field, err.message); $(err.field).scrollIntoView({ block: 'center' }); } else { $('regerr').textContent = err.message; $('regerr').hidden = false; }

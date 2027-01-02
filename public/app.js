@@ -15,7 +15,7 @@ let shown = PAGE, route = readRoute();
 // ---------- pages: "/", "/?q=words", "/category/3/boba", "/product/12/c-kc16", and the same under /zh
 function readRoute() {
   const [, path] = splitLang(location.pathname), m = /^\/(product|category)\/(\d+)/.exec(path);
-  return { order: path === '/list', item: m?.[1] === 'product' ? +m[2] : 0, cat: m?.[1] === 'category' ? +m[2] : 0, q: m ? '' : (new URLSearchParams(location.search).get('q') || '').trim() };
+  return { order: path === '/list', favorites: path === '/favorites', item: m?.[1] === 'product' ? +m[2] : 0, cat: m?.[1] === 'category' ? +m[2] : 0, q: m ? '' : (new URLSearchParams(location.search).get('q') || '').trim() };
 }
 function visit(url, focus) {
   history.replaceState({ ...history.state, y: scrollY }, '');
@@ -69,11 +69,30 @@ function card(p, ws) {
     const a = make('a', { className: 'card' }, make('span', { className: 'pic' }), make('span', { className: 'code' }), make('span', { className: 'desc' }));
     cards.set(p.id, li = make('li', {}, a, make('div', { className: 'qty' })));
   }
+  let heart = li.querySelector('.heart');
+  if (!heart) li.firstChild.after(heart = make('button', { type: 'button', className: 'heart' }));
+  drawHeart(heart, p);
   const [pic, code, desc] = li.firstChild.children;
   li.firstChild.href = go(productPath(p));
   setPic(pic, p, true); paint(code, codeOf(p, lang), ws); paint(desc, descOf(p, lang), ws);
   li.classList.toggle('gone', p.stock === 'out'); drawQty(li.lastChild, p);
   return li;
+}
+// ---------- favorites, kept with the customer's profile
+const HEART = '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.500C5.500 15.800 2.500 12.400 2.500 8.600 2.500 5.700 4.700 3.500 7.400 3.500c1.900 0 3.600 1 4.600 2.700 1-1.700 2.700-2.700 4.600-2.700 2.700 0 4.900 2.200 4.900 5.100 0 3.800-3 7.200-9.500 11.900z"/></svg>';
+const liked = id => !!customer?.favorites.includes(id);
+function drawHeart(b, p, words) {
+  b.hidden = admin && !customer; b.innerHTML = HEART; b.classList.toggle('on', liked(p.id));
+  if (words) b.append(make('span', { textContent: t(liked(p.id) ? 'favIn' : 'favAdd') }));
+  else b.setAttribute('aria-label', t('favOf', codeOf(p, lang)));
+  b.setAttribute('aria-pressed', liked(p.id));
+  b.onclick = async () => {
+    const signIn = () => location.assign(go('/profile?save=' + p.id));
+    if (!customer) return signIn();
+    if (b.disabled) return; b.disabled = true;
+    try { customer.favorites = (await api('POST', '/api/favorites', { id: p.id, on: !liked(p.id) })).favorites; drawHeart(b, p, words); toast(t(liked(p.id) ? 'favSaved' : 'favGone')); }
+    catch (e) { if (e.status === 401) return signIn(); toast(e.message); } finally { b.disabled = false; b.focus({ preventScroll: true }); }
+  };
 }
 function note(head, text, button) {
   $('note').hidden = !head;
@@ -86,7 +105,7 @@ function draw() {
   const { q } = route;
   const item = route.item ? products.find(p => p.id === route.item) : null;
   const cat = route.cat ? categories.find(c => c.id === route.cat) : null;
-  const home = !route.item && !route.cat && !route.order && !q;
+  const home = !route.item && !route.cat && !route.order && !route.favorites && !q;
   current = item || cat;
   $('add').hidden = $('logout').hidden = $('editcats').hidden = $('chg').hidden = $('del').hidden = !admin;
   document.querySelectorAll('[data-details]').forEach(b => { b.hidden = !admin; });
@@ -99,9 +118,9 @@ function draw() {
   $('ask').hidden = $('biglogo').hidden = route.order;
   $('login').hidden = admin; $('clear').hidden = !$('q').value;
   $('hero').hidden = !home; $('cats').hidden = !home || !(categories.length || admin);
-  $('item').hidden = !item; $('list').hidden = !!item || route.order; $('order').hidden = !route.order; $('catback').hidden = !cat;
+  $('item').hidden = !item; $('list').hidden = !!item || route.order; $('order').hidden = !route.order; $('catback').hidden = !cat && !route.favorites;
   drawCount();
-  document.title = [route.order ? t('myList') : item ? codeOf(item, lang) : cat ? nameOf(cat, lang) : q ? t('quoted', q) : '', store.name].filter(Boolean).join(' | ');
+  document.title = [route.order ? t('myList') : route.favorites ? t('favorites') : item ? codeOf(item, lang) : cat ? nameOf(cat, lang) : q ? t('quoted', q) : '', store.name].filter(Boolean).join(' | ');
   $('lang').href = at(lang === 'zh' ? 'en' : 'zh', splitLang(location.pathname)[1] + location.search);
   $('catlist').replaceChildren(...categories.map(c => { const a = make('a', { href: go(categoryPath(c)), innerHTML: icon(c.icon) }); a.append(make('span', { textContent: nameOf(c, lang) })); return make('li', {}, a); }));
 
@@ -109,22 +128,24 @@ function draw() {
   if (item) { // back to the category they were looking at, or else the product's first one
     const own = categories.filter(c => item.cats.includes(c.id)), up = own.find(c => go(categoryPath(c)) === history.state?.from) || own[0];
     $('itemback').href = go(up ? categoryPath(up) : '/'); $('itemback').textContent = up ? nameOf(up, lang) : t('allProducts');
-    drawQty($('vqty'), item);
+    if (history.state?.from === go('/favorites')) { $('itemback').href = go('/favorites'); $('itemback').textContent = t('favorites'); }
+    drawQty($('vqty'), item); drawHeart($('fav'), item, true);
     $('design').hidden = !cupOf(item); $('designlink').href = go('/design?cup=' + item.id);
     setPic($('vpic'), item); $('vpic').dataset.note = item.image ? '' : t('noPhoto');
     $('vcode').textContent = codeOf(item, lang); $('vdesc').textContent = descOf(item, lang); $('vunit').textContent = t('soldBy', item.unit); disarm();
     $('vcats').replaceChildren(...categories.filter(c => item.cats.includes(c.id)).map(c => make('a', { href: go(categoryPath(c)), textContent: nameOf(c, lang) })));
     return;
   }
-  const hits = route.item ? [] : cat ? products.filter(p => p.cats.includes(cat.id)) : find(products, q), ws = words(q);
+  const hits = route.item ? [] : route.favorites ? (customer?.favorites || []).map(id => products.find(p => p.id === id)).filter(Boolean) : cat ? products.filter(p => p.cats.includes(cat.id)) : find(products, q), ws = words(q);
   const total = products.length;
-  $('heading').textContent = cat ? nameOf(cat, lang) : q ? t('results', q) : t('allProducts');
+  $('heading').textContent = route.favorites ? t('favorites') : cat ? nameOf(cat, lang) : q ? t('results', q) : t('allProducts');
   $('count').textContent = !total || route.item ? '' : q ? t('countOf', hits.length, total) : t('count', hits.length);
   $('grid').replaceChildren(...hits.slice(0, shown).map(p => card(p, ws)));
   $('grid').className = hits.slice(0, shown).some(p => p.image) ? '' : 'plain';
   $('more').hidden = hits.length <= shown;
   if (hits.length) note();
   else if (route.item) note(t('goneHead'), t('goneText'), t('seeAll'));
+  else if (route.favorites) note(t('favEmpty'), t('favEmptyText'), t('seeAll'));
   else if (q && total) note(t('noMatch', q), t('noMatchText'), t('clearSearch'));
   else if (admin) note(t(total ? 'emptyCategory' : 'catalogEmpty'), t('addFirst'), t('addAProduct'));
   else if (total) note(t('emptyCategory'), t('emptyCategoryText'), t('seeAll'));
