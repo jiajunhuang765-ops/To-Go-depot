@@ -167,6 +167,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text
 .sheet .out{display:block;min-height:0;background:none;font-size:15px}
 
 /* product requests */
+.biglogo{padding:0 max(16px,3vw) clamp(40px,6vw,80px)}.biglogo img{display:block;width:100%;max-width:900px;height:auto;margin-inline:auto}
 .ask{background:var(--panel)}.ask .wrap{max-width:900px;padding-block:clamp(32px,4vw,56px)}.ask h2{margin-bottom:6px}.ask .hint{margin-bottom:20px}
 #askform{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:26px}#askform>div{display:flex;flex-direction:column;gap:6px}
 #askform .drop{background:var(--bg);flex:1;aspect-ratio:auto;min-height:260px}#askform .drop img{position:absolute;inset:0}#askform textarea.field{min-height:96px;margin-bottom:12px}#rsend{align-self:start}

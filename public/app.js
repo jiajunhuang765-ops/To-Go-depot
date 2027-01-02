@@ -96,7 +96,7 @@ function draw() {
   $('regbar').hidden = !admin || !registered || route.order; $('regtext').textContent = t('newRegistrations', registered);
   document.querySelectorAll('[data-designs]').forEach(b => { b.hidden = !admin; });
   $('designbar').hidden = !admin || !designed || route.order; $('designtext').textContent = t('newDesigns', designed);
-  $('ask').hidden = route.order;
+  $('ask').hidden = $('biglogo').hidden = route.order;
   $('login').hidden = admin; $('clear').hidden = !$('q').value;
   $('hero').hidden = !home; $('cats').hidden = !home || !(categories.length || admin);
   $('item').hidden = !item; $('list').hidden = !!item || route.order; $('order').hidden = !route.order; $('catback').hidden = !cat;
